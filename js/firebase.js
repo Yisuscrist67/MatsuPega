@@ -18,7 +18,7 @@ const SHEETS_WEBAPP_URL = '';
 
 /* ---------- PESTAÑA MEDIR (fotos a Drive y medidas) ----------
    URL del Apps Script; los pasos están en apps-script/LEEME-medidas.md */
-const MEDIDAS_WEBAPP_URL = '';
+const MEDIDAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzP2UbHukJL-s5Zisb3J78fWr30_uYYGfnXivmhI-JdG2MRctQ6E9VJrboMResdrhU_/exec';
 
 async function sheetsAccion(payload){
   if(!SHEETS_WEBAPP_URL) throw new Error('falta configurar SHEETS_WEBAPP_URL');
