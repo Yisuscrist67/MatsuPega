@@ -22,6 +22,22 @@ function switchGate(which){
   });
 }
 
+// Cierra la sesión y deja el motivo escrito en el formulario de ingreso
+function salirConAviso(motivo){
+  session = null;
+  localStorage.removeItem('session_expiration');
+  switchGate('gateLogin');
+  document.getElementById('loginMsg').textContent = motivo;
+  mostrarIngreso();
+  auth.signOut();
+}
+
+function mostrarIngreso(){
+  ocultarCarga();
+  document.getElementById('shell').style.display = 'none';
+  document.getElementById('gate').style.display = 'block';
+}
+
 /* ---------- REGISTRO ---------- */
 document.getElementById('btnRegistro').addEventListener('click', async ()=>{
   const nombre = limpiarNombre(document.getElementById('regNombre').value);
@@ -70,6 +86,8 @@ document.getElementById('btnLogin').addEventListener('click', async ()=>{
   const msg = document.getElementById('loginMsg');
   msg.textContent = '';
   if(!usuario || !pass){ msg.textContent = 'Ingresa usuario y contraseña.'; return; }
+  document.getElementById('gate').style.display = 'none';
+  mostrarCarga('Entrando...');
   try{
     if(remember){
       // Si selecciona recordar por 15 días: persistencia LOCAL y guardamos la fecha límite
@@ -82,11 +100,16 @@ document.getElementById('btnLogin').addEventListener('click', async ()=>{
       localStorage.removeItem('session_expiration');
     }
 
-    const cred = await auth.signInWithEmailAndPassword(usuarioToEmail(usuario), pass);
+    await auth.signInWithEmailAndPassword(usuarioToEmail(usuario), pass);
     document.getElementById('loginUsuario').value='';
     document.getElementById('loginPass').value='';
   }catch(e){
-    msg.textContent = 'Usuario o contraseña incorrectos.';
+    localStorage.removeItem('session_expiration');
+    msg.textContent = {
+      'auth/network-request-failed': 'No hay conexión a internet. Intenta de nuevo.',
+      'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos y vuelve a probar.'
+    }[e.code] || 'Usuario o contraseña incorrectos.';
+    mostrarIngreso();
     console.error(e);
   }
 });
@@ -102,8 +125,7 @@ function iniciarAuth(){
       const estabaDentro = !!session;
       session = null;
       hideConn();
-      document.getElementById('shell').style.display = 'none';
-      document.getElementById('gate').style.display = 'block';
+      mostrarIngreso();
       // Solo volver al inicio si venía de la app; así no se borra el mensaje
       // de "solicitud enviada" ni el formulario de login con su aviso
       if (estabaDentro) switchGate('gateHome');
@@ -118,30 +140,35 @@ function iniciarAuth(){
     if (expireTimeStr) {
       const expireTime = parseInt(expireTimeStr, 10);
       if (Date.now() > expireTime) {
-        localStorage.removeItem('session_expiration');
-        auth.signOut();
-        showToast('Tu sesión de 15 días ha expirado. Por favor, vuelve a ingresar.', true);
+        salirConAviso('Se cumplieron los 15 días de tu sesión. Vuelve a ingresar.');
         return;
       }
+    }
+
+    if (!cargaVisible()) {
+      document.getElementById('gate').style.display = 'none';
+      mostrarCarga('Verificando tu sesión...');
     }
 
     // Escuchar el perfil del usuario actual en TIEMPO REAL
     unsubscribeUserDoc = db.collection('usuarios').doc(user.uid).onSnapshot((docSnap) => {
       if (!docSnap.exists) {
-        auth.signOut();
-        showToast('Usuario no registrado en la base de datos.', true);
+        // Sin internet Firestore responde "no existe" desde la memoria del teléfono:
+        // eso no significa que la cuenta no esté, así que no se cierra la sesión
+        if (docSnap.metadata.fromCache) {
+          if (!session) fallaCarga('No hay conexión. Tu sesión sigue guardada: apenas vuelva internet, entras.');
+          return;
+        }
+        salirConAviso('Usuario no registrado en la base de datos.');
         return;
       }
 
       const u = docSnap.data();
 
       if (u.estado !== 'aprobado') {
-        auth.signOut();
-        session = null;
-        document.getElementById('shell').style.display = 'none';
-        document.getElementById('gate').style.display = 'block';
-        if (u.estado === 'pendiente') showToast('Tu cuenta aún está pendiente de aprobación.');
-        if (u.estado === 'rechazado') showToast('Tu solicitud de acceso fue rechazada.', true);
+        salirConAviso(u.estado === 'rechazado'
+          ? 'Tu solicitud de acceso fue rechazada.'
+          : 'Tu cuenta aún está pendiente de aprobación.');
         return;
       }
 
@@ -157,6 +184,7 @@ function iniciarAuth(){
     }, (err) => {
       console.error("Error reconectando usuario:", err);
       setConn(false, err);
+      if (!session) fallaCarga('No se pudo verificar tu sesión. Revisa tu conexión a internet.');
     });
   });
 }

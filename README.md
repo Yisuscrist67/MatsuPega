@@ -5,6 +5,7 @@ Página web para llevar las solicitudes de fotos entre bodega y administración.
 ```
 index.html          → estructura de la página (HTML)
 css/styles.css      → estilos
+js/carga.js         → pantalla de carga: revisa si hay una sesión guardada
 js/firebase.js      → conexión a Firebase y Google Sheets
 js/utils.js         → estado compartido y funciones de ayuda
 js/datos.js         → escuchadores de Firestore en tiempo real
@@ -23,7 +24,8 @@ sw.js               → service worker: guarda los archivos de la página en cac
 icons/              → íconos de la app (192, 512, maskable 512 y apple-touch 180)
 icons/generar_iconos.py → script que dibuja los íconos (python icons/generar_iconos.py)
 ```
-Los scripts se cargan en ese orden al final de `index.html`; `app.js` siempre va último.
+Los scripts se cargan en ese orden al final de `index.html`; `app.js` siempre va último y
+`carga.js` va primero, justo debajo de la pantalla de carga.
 
 ## Perfiles y prioridad
 
@@ -71,7 +73,15 @@ Cómo activarlo y cómo pasarlo a la planilla real: `apps-script/LEEME-medidas.m
   Solo llegan mientras la app está abierta (aunque esté minimizada); con la app cerrada no llegan.
 
 La página se puede instalar en el teléfono o el PC y se abre como una app, sin barra del navegador.
-Necesita estar publicada con **https** (GitHub Pages ya lo tiene).
+Necesita estar publicada con **https** (Vercel y GitHub Pages ya lo tienen).
+
+## Dónde está publicada
+
+- https://matsupega.vercel.app y https://yisuscrist67.github.io/MatsuPega/ publican lo mismo: lo que hay en `main`.
+- La clave de **Fotos Drive** (`DRIVE_API_KEY` en `js/drive.js`) solo funciona en las direcciones autorizadas en
+  Google Cloud → APIs y servicios → Credenciales → la clave → Referentes HTTP. Si la página cambia de dirección,
+  hay que agregarla ahí, por ejemplo `https://matsupega.vercel.app/*`.
+- La sesión de 15 días se guarda por separado en cada dirección y en cada teléfono.
 
 - **Android (Chrome):** abrir la página → aparece abajo a la izquierda el botón **Instalar app**
   (o menú ⋮ → *Instalar aplicación* / *Agregar a pantalla principal*).

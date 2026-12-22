@@ -7,9 +7,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600;125,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <link rel="stylesheet" href="css/styles.css">
 <!-- PWA: permite instalar la página como app -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -25,7 +22,16 @@
 <div id="connstate" class="connstate" style="display:none;">Conectando...</div>
 <div class="app">
 
-  <div id="gate" class="gate">
+  <!-- Pantalla de carga: revisa si hay una sesión guardada antes de mostrar el login -->
+  <div id="cargando" class="cargando" role="status">
+    <img src="icons/icon-192.png" width="72" height="72" alt="">
+    <div id="cargandoGiro" class="cargando-giro"></div>
+    <p id="cargandoTexto">Cargando...</p>
+    <div id="cargandoAyuda" hidden><button class="btn" id="cargandoReintentar">Reintentar</button></div>
+  </div>
+  <script src="js/carga.js"></script>
+
+  <div id="gate" class="gate" style="display:none;">
     <h2>Tablero de Solicitudes</h2>
     <div id="gateHome" class="role-options">
       <button class="btn" id="goLogin">Iniciar sesión</button>
@@ -268,6 +274,10 @@
   </div>
 </div>
 
+<!-- Firebase va aquí y no arriba, para que la pantalla de carga se vea de inmediato -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="js/firebase.js"></script>
 <script src="js/utils.js"></script>
 <script src="js/datos.js"></script>
