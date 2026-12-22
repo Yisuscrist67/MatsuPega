@@ -105,10 +105,11 @@ document.getElementById('btnLogin').addEventListener('click', async ()=>{
     document.getElementById('loginPass').value='';
   }catch(e){
     localStorage.removeItem('session_expiration');
-    msg.textContent = {
-      'auth/network-request-failed': 'No hay conexión a internet. Intenta de nuevo.',
-      'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos y vuelve a probar.'
-    }[e.code] || 'Usuario o contraseña incorrectos.';
+    // Por seguridad no se dice cuál dato falló, ni si la cuenta existe o está bloqueada por intentos.
+    // La falta de internet sí se avisa, porque no revela nada de la cuenta
+    msg.textContent = e.code === 'auth/network-request-failed'
+      ? 'No hay conexión a internet. Intenta de nuevo.'
+      : 'Usuario y/o contraseña incorrectos.';
     mostrarIngreso();
     console.error(e);
   }
