@@ -55,6 +55,10 @@ El admin y el encargado de bodega buscan un código de la planilla de la empresa
 **MatsuPega - Registro de medidas**. El admin tiene además el botón **Enviar a la planilla de la empresa**, que
 muestra qué va a escribir antes de hacerlo. Hoy ese botón apunta a una **copia de prueba**.
 
+Al elegir una lona (`SRU`) o una tapa (`HTTC`) aparece además la **medida interna** (ancho y largo del producto
+extendido), que es opcional. Esa medida, la caja y el peso se guardan también en la planilla **Medidas Lonas,Plegables**.
+Si ahí ya hay otro dato, no se cambia sin que el admin lo confirme.
+
 Cómo activarlo y cómo pasarlo a la planilla real: `apps-script/LEEME-medidas.md`.
 
 ## Avisos

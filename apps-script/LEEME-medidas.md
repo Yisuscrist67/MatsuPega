@@ -16,7 +16,7 @@ La carpeta **MatsuPega 2.0** es de tu cuenta `jd83166@gmail.com`, y la planilla 
 4. Arriba elige la función `probarPermisos` y presiona **Ejecutar**. Google pide permisos: *Revisar permisos* → tu cuenta →
    *Configuración avanzada* → *Ir a MatsuPega medidas (no seguro)* → *Permitir*. El aviso sale porque el script es tuyo y
    Google no lo ha revisado.
-5. En el registro tienen que salir 4 líneas que empiezan con `OK`. Si falta la de las fotos, revisa el paso 1.
+5. En el registro tienen que salir 5 líneas que empiezan con `OK`. Si falta la de las fotos, revisa el paso 1.
 
 ## 3. Publicarlo
 1. **Implementar** → **Nueva implementación** → engranaje → **Aplicación web**.
@@ -45,7 +45,12 @@ Avísale antes a quien la administra (scarbodega).
 
 ## Tu hoja "MatsuPega - Registro de medidas"
 - **Registro**: todo lo medido y su estado (`por enviar`, `enviado`, `sin lugar en la planilla`, `descartado`).
+  Las que dicen `en planilla de lonas` solo tenían medida interna: no se envían a la empresa.
 - **Fotos**: cada foto con su link.
 - **Historial**: cada celda escrita, con el valor de **antes** y el de **después**. Sirve para volver atrás.
 
-No cambies los títulos de las columnas.
+## Lonas y tapas
+La medida interna, la caja y el peso van directo a **Medidas Lonas,Plegables** (pestañas `Medidas` y `HTTC`), con el formato
+`158,5x157,5`. El código tiene que existir en esa planilla; si no está, queda solo en el registro. Las filas `REVISAR` no se tocan.
+
+No cambies los títulos de las columnas de ninguna de las dos planillas.
