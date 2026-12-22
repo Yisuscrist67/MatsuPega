@@ -171,6 +171,7 @@ function stopAllListeners() {
 
 document.getElementById('btnLogout').addEventListener('click', async ()=>{
   cerrarReporte();
+  cerrarEnvio();
   stopAllListeners();
   localStorage.removeItem('session_expiration');
   await auth.signOut();

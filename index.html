@@ -113,6 +113,43 @@
         <div id="emptyMsg" class="empty" style="display:none;">No hay solicitudes que coincidan con el filtro.</div>
       </section>
 
+      <section id="viewMedir" style="display:none;">
+        <div id="medirBusqueda">
+          <div class="field">
+            <label for="medirBuscar">Producto</label>
+            <input type="text" id="medirBuscar" autocomplete="off" placeholder="Código o nombre, ej: M243 o amarok">
+          </div>
+          <div id="medirMsg" class="hint"></div>
+          <div id="medirResultados"></div>
+          <div id="medirEnvio" style="display:none;">
+            <h3 class="section">Medidas guardadas</h3>
+            <button class="btn secondary" id="btnEnviarEmpresa">Enviar a la planilla de la empresa</button>
+          </div>
+        </div>
+
+        <div id="medirForm" style="display:none;">
+          <button class="back-link" id="medirVolver" style="margin:0 0 10px;">Elegir otro producto</button>
+          <div class="card" id="medirFicha"></div>
+          <div id="medirPrevio" class="medir-previo"></div>
+
+          <h3 class="section">Fotos</h3>
+          <div class="actions-row" style="margin-top:0;">
+            <button class="btn" id="btnTomarFoto">Tomar foto</button>
+            <button class="btn secondary" id="btnElegirFoto">Elegir de la galería</button>
+          </div>
+          <input type="file" id="medirCamara" accept="image/*" capture="environment" hidden>
+          <input type="file" id="medirArchivo" accept="image/*" multiple hidden>
+          <div id="medirFotos" class="medir-fotos"></div>
+
+          <h3 class="section">Producto</h3>
+          <div class="medir-grid"><div class="field"><label for="m_producto_largo">Largo (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_producto_largo" data-g="producto" data-c="largo"></div><div class="field"><label for="m_producto_ancho">Ancho (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_producto_ancho" data-g="producto" data-c="ancho"></div><div class="field"><label for="m_producto_alto">Alto (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_producto_alto" data-g="producto" data-c="alto"></div><div class="field"><label for="m_producto_peso">Peso (kg)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_producto_peso" data-g="producto" data-c="peso"></div></div>
+          <h3 class="section">Caja o bulto</h3>
+          <div class="medir-grid"><div class="field"><label for="m_bulto_largo">Largo (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_bulto_largo" data-g="bulto" data-c="largo"></div><div class="field"><label for="m_bulto_ancho">Ancho (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_bulto_ancho" data-g="bulto" data-c="ancho"></div><div class="field"><label for="m_bulto_alto">Alto (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_bulto_alto" data-g="bulto" data-c="alto"></div><div class="field"><label for="m_bulto_peso">Peso (kg)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_bulto_peso" data-g="bulto" data-c="peso"></div><div class="field"><label for="m_bulto_unidades">Unidades por bulto</label><input type="text" inputmode="numeric" autocomplete="off" id="m_bulto_unidades" data-g="bulto" data-c="unidades"></div></div>
+          <div id="medirError" class="medir-error" role="alert"></div>
+          <button class="btn block" id="btnGuardarMedidas">Guardar medidas</button>
+        </div>
+      </section>
+
       <section id="viewProductos" style="display:none;">
         <div class="stats-grid">
           <div class="stat"><div class="n" id="statTotal">0</div><div class="l">Solicitudes totales</div></div>
@@ -211,6 +248,18 @@
   </div>
 </div>
 
+<!-- Vista previa del envío a la planilla de la empresa (solo admin) -->
+<div id="envioModal" class="modal-bg" style="display:none;">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="envioTitulo">
+    <div class="modal-head">
+      <h2 id="envioTitulo">Enviar medidas</h2>
+      <button class="modal-close" id="envioCerrar" aria-label="Cerrar">&times;</button>
+    </div>
+    <div id="envioContenido"></div>
+    <div class="actions-row"><button class="btn" id="envioConfirmar">Enviar</button></div>
+  </div>
+</div>
+
 <script src="js/firebase.js"></script>
 <script src="js/utils.js"></script>
 <script src="js/datos.js"></script>
@@ -222,6 +271,7 @@
 <script src="js/usuarios.js"></script>
 <script src="js/reporte.js"></script>
 <script src="js/avisos.js"></script>
+<script src="js/medir.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

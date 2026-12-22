@@ -138,3 +138,28 @@ input[type=month]{background:var(--surface);border:1px solid var(--line);color:v
 /* Ventana corta (aviso de horario) */
 .modal.modal-chico{max-width:420px;margin-top:12vh;}
 .modal-texto{color:var(--ink-dim);font-size:14.5px;line-height:1.5;margin:0 0 18px;}
+
+/* ---------- Pestaña Medir ---------- */
+nav.tabs{overflow-x:auto;}
+nav.tabs button{white-space:nowrap;padding-left:12px;padding-right:12px;}
+.medir-item{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:11px 13px;margin-bottom:6px;color:var(--ink);font-family:'IBM Plex Sans';font-size:14px;cursor:pointer;}
+.medir-item:hover{background:var(--surface-2);}
+.medir-item span{display:block;font-size:12.5px;color:var(--ink-dim);margin-top:2px;}
+.medir-previo{font-size:13px;color:var(--ink-dim);margin-top:10px;}
+.medir-previo b{color:var(--canvas);}
+.medir-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0 10px;}
+.medir-grid input{font-size:16px;} /* 16px: el iPhone no hace zoom al escribir */
+.medir-fotos{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+.medir-foto{width:96px;font-size:12px;text-align:center;color:var(--ink-dim);}
+.medir-foto img{width:96px;height:96px;object-fit:cover;display:block;border:1px solid var(--line);border-radius:2px;margin-bottom:4px;}
+.medir-foto.subiendo img{opacity:.5;}
+.medir-foto.lista span{color:#8FC497;}
+.medir-foto button{background:#6E2E23;color:#F7DCD6;border:none;border-radius:2px;padding:5px 8px;font-size:12px;cursor:pointer;width:100%;}
+.medir-error{color:#E08A8A;font-size:13.5px;margin-bottom:10px;}
+.rep-table .sub, .envio-sin .sub{color:var(--ink-dim);font-size:12px;}
+.envio-tabla tr.conflicto td{background:#3A2E17;}
+.envio-tabla input{width:18px;height:18px;}
+.envio-descartar{background:none;border:none;color:var(--ink-dim);text-decoration:underline;font-size:12px;padding:4px 0 0;cursor:pointer;}
+.envio-sin{font-size:13px;color:var(--ink-dim);margin-bottom:14px;}
+.envio-sin summary{cursor:pointer;margin-bottom:6px;}
+.envio-sin b{color:var(--ink);}

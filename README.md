@@ -16,6 +16,7 @@ js/productos.js     → catálogo de productos (admin)
 js/usuarios.js      → usuarios y roles (admin)
 js/reporte.js       → reporte mensual (admin y encargado)
 js/avisos.js        → aviso de horario de bodega y notificaciones de solicitudes nuevas
+js/medir.js         → pestaña Medir: foto a Drive, medidas y envío a la planilla (admin y encargado)
 js/app.js           → arranque de la app (se carga al final) + registro de la PWA
 manifest.webmanifest → datos para instalar como app (nombre, colores, íconos)
 sw.js               → service worker: guarda los archivos de la página en caché
@@ -46,6 +47,15 @@ al pedir fotos y, si dicen `si`, sale el aviso de que ya tienen foto.
   y sigue funcionando solo con Firestore.
 - Si un producto está en la hoja y también en Firestore, manda lo de Firestore (fotos subidas, marcas del admin).
 - El id de la hoja y el nombre de la pestaña están arriba de la sección de la hoja en `js/datos.js`.
+
+## Medir (fotos y medidas desde bodega)
+
+El admin y el encargado de bodega buscan un código de la planilla de la empresa, toman la foto (se sube sola a
+`Fotos productos/<Familia>/<Subfamilia>/<Código>/` en Drive) y anotan medidas y pesos en la hoja
+**MatsuPega - Registro de medidas**. El admin tiene además el botón **Enviar a la planilla de la empresa**, que
+muestra qué va a escribir antes de hacerlo. Hoy ese botón apunta a una **copia de prueba**.
+
+Cómo activarlo y cómo pasarlo a la planilla real: `apps-script/LEEME-medidas.md`.
 
 ## Avisos
 

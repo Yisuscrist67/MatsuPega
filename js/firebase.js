@@ -16,6 +16,10 @@ const EMAIL_DOMAIN = '@lonas-app.local';
 /* ---------- GOOGLE SHEETS (la hoja es la fuente del catálogo) ---------- */
 const SHEETS_WEBAPP_URL = '';
 
+/* ---------- PESTAÑA MEDIR (fotos a Drive y medidas) ----------
+   URL del Apps Script; los pasos están en apps-script/LEEME-medidas.md */
+const MEDIDAS_WEBAPP_URL = '';
+
 async function sheetsAccion(payload){
   if(!SHEETS_WEBAPP_URL) throw new Error('falta configurar SHEETS_WEBAPP_URL');
   const idToken = await auth.currentUser.getIdToken();
