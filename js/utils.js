@@ -31,7 +31,8 @@ function validarRegistro(nombre, usuario, pass){
   return '';
 }
 
-function normProd(s){ return s.trim().toLowerCase().replace(/\s+/g,' '); }
+// Clave del producto en Firestore. Los códigos con "/" llevan guion porque Firestore no acepta "/"
+function normProd(s){ return s.trim().toLowerCase().replace(/\s+/g,' ').replace(/\//g,'-'); }
 function padNum(n){ return '#' + String(n||0).padStart(4,'0'); }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 // Solo deja pasar fotos (data:image/...) o links https, ya escapados para ir dentro de href/src
