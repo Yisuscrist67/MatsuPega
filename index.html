@@ -141,7 +141,13 @@
           <input type="file" id="medirArchivo" accept="image/*" multiple hidden>
           <div id="medirFotos" class="medir-fotos"></div>
 
-          <h3 class="section">Producto</h3>
+          <div id="medirInterna" style="display:none;">
+            <h3 class="section" id="medirInternaTitulo">Medida interna</h3>
+            <div class="medir-ayuda">Opcional. Es la que sirve para ver si calza con el vehículo.</div>
+            <div class="medir-grid dos"><div class="field"><label for="m_interna_ancho">Ancho (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_interna_ancho" data-g="interna" data-c="ancho"></div><div class="field"><label for="m_interna_largo">Largo (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_interna_largo" data-g="interna" data-c="largo"></div></div>
+          </div>
+
+          <h3 class="section" id="medirProductoTitulo">Producto</h3>
           <div class="medir-grid"><div class="field"><label for="m_producto_largo">Largo (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_producto_largo" data-g="producto" data-c="largo"></div><div class="field"><label for="m_producto_ancho">Ancho (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_producto_ancho" data-g="producto" data-c="ancho"></div><div class="field"><label for="m_producto_alto">Alto (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_producto_alto" data-g="producto" data-c="alto"></div><div class="field"><label for="m_producto_peso">Peso (kg)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_producto_peso" data-g="producto" data-c="peso"></div></div>
           <h3 class="section">Caja o bulto</h3>
           <div class="medir-grid"><div class="field"><label for="m_bulto_largo">Largo (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_bulto_largo" data-g="bulto" data-c="largo"></div><div class="field"><label for="m_bulto_ancho">Ancho (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_bulto_ancho" data-g="bulto" data-c="ancho"></div><div class="field"><label for="m_bulto_alto">Alto (cm)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_bulto_alto" data-g="bulto" data-c="alto"></div><div class="field"><label for="m_bulto_peso">Peso (kg)</label><input type="text" inputmode="decimal" autocomplete="off" id="m_bulto_peso" data-g="bulto" data-c="peso"></div><div class="field"><label for="m_bulto_unidades">Unidades por bulto</label><input type="text" inputmode="numeric" autocomplete="off" id="m_bulto_unidades" data-g="bulto" data-c="unidades"></div></div>

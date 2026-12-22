@@ -163,3 +163,5 @@ nav.tabs button{white-space:nowrap;padding-left:12px;padding-right:12px;}
 .envio-sin{font-size:13px;color:var(--ink-dim);margin-bottom:14px;}
 .envio-sin summary{cursor:pointer;margin-bottom:6px;}
 .envio-sin b{color:var(--ink);}
+.medir-grid.dos{grid-template-columns:repeat(2,1fr);}
+.medir-ayuda{font-size:12.5px;color:var(--ink-dim);margin:-6px 0 10px;}

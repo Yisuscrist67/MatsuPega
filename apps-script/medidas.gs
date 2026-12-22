@@ -8,7 +8,8 @@
  *  - catalogo:     entrega los códigos de la planilla de la empresa (solo lectura)
  *  - ficha:        medidas que ya tiene un producto en la empresa y en tu registro
  *  - subirFoto:    guarda la foto en Drive: Fotos productos/<Familia>/<Subfamilia>/<Código>/
- *  - guardar:      anota las medidas en TU hoja de registro
+ *  - guardar:      anota las medidas en TU hoja de registro. Si es lona (SRU) o tapa (HTTC),
+ *                  además llena su fila en tu planilla "Medidas Lonas,Plegables"
  *  - vistaPrevia:  compara tu registro con la planilla de destino (no escribe nada)
  *  - enviar:       escribe en la planilla de destino solo lo que el admin marcó
  *  - descartar:    saca de la lista de envío las medidas pendientes de un producto
@@ -24,6 +25,15 @@ const PLANILLA_DESTINO_ID = '1G2s9VEz8-XuDhBy9pu4GphwrLR5dOm6epvEdRzqtgAA';
 
 // Tu hoja "MatsuPega - Registro de medidas"
 const REGISTRO_ID = '1hqGowcEn_FlkRa0oR2AoEnKCSo7VWhAe_5texrAm1lg';
+
+// Tu planilla "Medidas Lonas,Plegables"
+const LONAS_ID = '1oTGXjIYXB-QYskQIj3Lq5bn0pIHILEad_92GTwEsMW8';
+// Pestaña de cada tipo y los títulos de sus columnas
+const LONAS = {
+  SRU:  { pestana: 'Medidas', interna: 'Medidas (Ancho x Largo)', caja: 'Medidas de caja', peso: 'Peso de caja (kg)' },
+  HTTC: { pestana: 'HTTC', interna: 'medidas desplegadas(AnchoxLargo)', caja: 'caja', peso: 'peso en kg' }
+};
+const DATOS_LONAS = { interna: 'Medida interna', caja: 'Caja', peso: 'Peso de caja' };
 
 const CARPETA_RAIZ_ID = '1wncZGyHVe8Ylkme8ftLGG3zAYyzGbBiN'; // la misma de "Fotos Drive"
 const NOMBRE_CARPETA_FOTOS = 'Fotos productos';
@@ -53,11 +63,14 @@ const VALORES_VACIOS = ['', '-', 'pendiente', 'desconocido'];
 const COLS_REGISTRO = ['Fecha', 'Codigo', 'Referencia', 'Descripcion', 'Familia', 'Subfamilia',
   'Prod largo', 'Prod ancho', 'Prod alto', 'Prod peso',
   'Bulto largo', 'Bulto ancho', 'Bulto alto', 'Bulto peso', 'Unidades x bulto',
-  'Registrado por', 'Estado', 'Destino', 'Fecha envio', 'Enviado por'];
+  'Registrado por', 'Estado', 'Destino', 'Fecha envio', 'Enviado por',
+  'Interna ancho', 'Interna largo']; // las columnas nuevas van al final
 const COLS_FOTOS = ['Fecha', 'Codigo', 'Archivo', 'Link', 'Subida por'];
 const COLS_HISTORIAL = ['Fecha', 'Enviado por', 'Destino', 'Codigo', 'Pestaña', 'Celda', 'Dato', 'Antes', 'Despues'];
 
-const ESTADO = { PENDIENTE: 'por enviar', SIN_LUGAR: 'sin lugar en la planilla', ENVIADO: 'enviado', DESCARTADO: 'descartado' };
+const ESTADO = { PENDIENTE: 'por enviar', SIN_LUGAR: 'sin lugar en la planilla', ENVIADO: 'enviado', DESCARTADO: 'descartado',
+  // Solo se anotó la medida interna de una lona o tapa: no hay nada que enviar a la empresa
+  LONAS: 'en planilla de lonas', LONAS_SIN_FILA: 'sin fila en planilla de lonas' };
 
 /* ---------- ENTRADA ---------- */
 function doGet() {
@@ -237,12 +250,85 @@ function guardar(body, usuario) {
   const pesoBulto = numero((m.bulto || {}).peso, 2000, 'Peso del bulto');
   const unidades = numero((m.bulto || {}).unidades, 100000, 'Unidades por bulto', true);
   const datos = prod.concat([pesoProd], bulto, [pesoBulto, unidades]);
-  if (datos.every(x => x === '')) throw new Error('no hay medidas para guardar');
+  const soloInterna = datos.every(x => x === '');
 
-  conCandado(() => agregarFilas('Registro', COLS_REGISTRO, [
-    [ahora(), p.codigo, p.ref, p.desc, p.familia, p.subfamilia].concat(datos, [usuario.nombre, ESTADO.PENDIENTE, '', '', ''])
-  ]));
-  return {};
+  // Medida interna: la lona o tapa extendida. Solo ancho y largo, y solo para SRU y HTTC
+  const interna = ['ancho', 'largo'].map(k => numero((m.interna || {})[k], 1000, 'Medida interna (' + k + ')'));
+  if ((interna[0] === '') !== (interna[1] === '')) throw new Error('Medida interna: falta el ancho o el largo');
+  const tipo = tipoLona(p);
+  if (interna[0] !== '' && !tipo) throw new Error('la medida interna es solo para lonas y tapas');
+  if (soloInterna && interna[0] === '') throw new Error('no hay medidas para guardar');
+
+  return conCandado(() => {
+    let lonas = null;
+    if (tipo) {
+      lonas = guardarEnLonas(p, tipo, valoresLonas(interna, prod, pesoProd, bulto, pesoBulto, unidades), body.reemplazar || [], usuario);
+      if (lonas.conflictos) return { conflictos: lonas.conflictos, puedeReemplazar: ROLES_ENVIO.indexOf(usuario.rol) !== -1 };
+    }
+    const estado = !soloInterna ? ESTADO.PENDIENTE : lonas.sinFila ? ESTADO.LONAS_SIN_FILA : ESTADO.LONAS;
+    agregarFilas('Registro', COLS_REGISTRO, [
+      [ahora(), p.codigo, p.ref, p.desc, p.familia, p.subfamilia].concat(datos, [usuario.nombre, estado, '', '', ''], interna)
+    ]);
+    return { lonas: lonas };
+  });
+}
+
+/* ---------- LONAS Y TAPAS: tu planilla "Medidas Lonas,Plegables" ---------- */
+function tipoLona(p) {
+  if (norm(p.subfamilia) === 'repuesto') return null;
+  const m = [p.codigo, p.ref].map(c => String(c).match(/^(?:O-)?(SRU|HTTC)-/i)).filter(Boolean)[0];
+  return m ? m[1].toUpperCase() : null;
+}
+
+// En esa planilla se escribe sin espacios y con coma: 158,5x157,5
+function valoresLonas(interna, prod, pesoProd, bulto, pesoBulto, unidades) {
+  const texto = v => v.map(n => String(n).replace('.', ',')).join('x');
+  const v = {};
+  if (interna[0] !== '') v.interna = texto(interna);
+  // La caja es la del producto. Si solo se midió el bulto y trae una unidad, es la misma caja
+  const bultoEsCaja = unidades === '' || unidades === 1;
+  if (prod[0] !== '') v.caja = texto(prod); else if (bulto[0] !== '' && bultoEsCaja) v.caja = texto(bulto);
+  if (pesoProd !== '') v.peso = pesoProd; else if (pesoBulto !== '' && bultoEsCaja) v.peso = pesoBulto;
+  return v;
+}
+
+function ubicarLona(p, tipo) {
+  const conf = LONAS[tipo];
+  const hoja = SpreadsheetApp.openById(LONAS_ID).getSheetByName(conf.pestana);
+  if (!hoja) throw new Error('no encuentro la pestaña "' + conf.pestana + '" en la planilla de lonas');
+  const filas = hoja.getDataRange().getDisplayValues();
+  const titulos = filas[0].map(norm);
+  const col = {};
+  Object.keys(DATOS_LONAS).forEach(k => {
+    col[k] = titulos.indexOf(norm(conf[k]));
+    if (col[k] < 0) throw new Error('la planilla de lonas ya no tiene la columna "' + conf[k] + '"');
+  });
+  // Las filas "REVISAR" son dudas anotadas al final: no se tocan
+  const buscar = c => filas.map((f, n) => n).filter(n => n > 0 && norm(filas[n][0]) === norm(c) && norm(filas[n][1]).indexOf('revisar') !== 0);
+  let n = buscar(p.codigo);
+  if (!n.length) n = buscar(p.ref);
+  if (!n.length) return null;
+  if (n.length > 1) throw new Error('el código está repetido en la planilla de lonas');
+  return { hoja: hoja, pestana: conf.pestana, fila: n[0], col: col, valores: filas[n[0]] };
+}
+
+// Llena lo vacío. Si ya hay otro dato no escribe nada y lo devuelve, para que el admin decida.
+function guardarEnLonas(p, tipo, nuevos, reemplazar, usuario) {
+  const l = ubicarLona(p, tipo);
+  if (!l) return { sinFila: true, escritos: [] };
+  const permitido = c => ROLES_ENVIO.indexOf(usuario.rol) !== -1 && reemplazar.some(r => r.campo === c.campo && r.antes === c.antes);
+  const cambios = Object.keys(nuevos).map(campo => ({
+    campo: campo, dato: DATOS_LONAS[campo], antes: String(l.valores[l.col[campo]]).trim(), despues: nuevos[campo]
+  })).filter(c => claveValor(c.antes) !== claveValor(c.despues));
+  const conflictos = cambios.filter(c => !esVacio(c.antes) && !permitido(c));
+  if (conflictos.length) return { conflictos: conflictos };
+  if (cambios.length) {
+    agregarFilas('Historial', COLS_HISTORIAL, cambios.map(c => [ahora(), usuario.nombre, 'lonas', p.codigo, l.pestana,
+      letraColumna(l.col[c.campo] + 1) + (l.fila + 1), c.dato, c.antes, String(c.despues)]));
+    cambios.forEach(c => l.hoja.getRange(l.fila + 1, l.col[c.campo] + 1).setValue(c.despues));
+    SpreadsheetApp.flush();
+  }
+  return { sinFila: false, escritos: cambios.map(c => c.dato) };
 }
 
 /* ---------- ENVÍO A LA PLANILLA DE LA EMPRESA ---------- */
@@ -259,7 +345,7 @@ function leerPendientes() {
   filas.slice(1).forEach((f, n) => {
     const codigo = String(f[i['Codigo']]).trim();
     const estado = norm(f[i['Estado']]);
-    if (!codigo || estado === ESTADO.DESCARTADO) return;
+    if (!codigo || [ESTADO.DESCARTADO, ESTADO.LONAS, ESTADO.LONAS_SIN_FILA].indexOf(estado) !== -1) return;
     if (estado === ESTADO.ENVIADO && norm(f[i['Destino']]) === nombreDestino()) return;
     const p = porCodigo[norm(codigo)] = porCodigo[norm(codigo)] || { codigo: codigo, ref: String(f[i['Referencia']]), filas: [], valores: {} };
     p.filas.push(n + 2);
@@ -416,10 +502,16 @@ function ficha(body) {
       if (!esVacio(v)) empresa.push({ dato: CAMPOS[c].nombre, valor: String(v) });
     });
   }
+  const tipo = tipoLona(p);
+  const l = tipo && ubicarLona(p, tipo);
   const mio = leerPendientes().productos.filter(x => norm(x.codigo) === norm(p.codigo))[0];
   return {
     enPlanilla: lugares.length > 0,
     empresa: empresa,
+    lonas: tipo ? {
+      enPlanilla: !!l,
+      datos: l ? Object.keys(DATOS_LONAS).filter(k => !esVacio(l.valores[l.col[k]])).map(k => ({ dato: DATOS_LONAS[k], valor: String(l.valores[l.col[k]]) })) : []
+    } : null,
     pendiente: mio ? Object.keys(mio.valores).map(c => ({ dato: CAMPOS[c].nombre, valor: String(mio.valores[c]) })) : []
   };
 }
@@ -441,6 +533,9 @@ function hojaRegistro(nombre, titulos) {
     hoja = libro.insertSheet(nombre);
     hoja.getRange(1, 1, 1, titulos.length).setValues([titulos]).setFontWeight('bold');
     hoja.setFrozenRows(1);
+  } else if (hoja.getLastColumn() < titulos.length) {
+    // Se agregaron columnas al final desde que se creó la pestaña
+    hoja.getRange(1, 1, 1, titulos.length).setValues([titulos]).setFontWeight('bold');
   }
   return hoja;
 }
@@ -461,6 +556,10 @@ function probarPermisos() {
   Logger.log('OK, las medidas se envían a: ' + SpreadsheetApp.openById(PLANILLA_DESTINO_ID).getName());
   hojaRegistro('Registro', COLS_REGISTRO);
   Logger.log('OK, tu registro: ' + SpreadsheetApp.openById(REGISTRO_ID).getName());
+  Object.keys(LONAS).forEach(t => {
+    if (!SpreadsheetApp.openById(LONAS_ID).getSheetByName(LONAS[t].pestana)) throw new Error('falta la pestaña ' + LONAS[t].pestana);
+  });
+  Logger.log('OK, lonas y tapas: ' + SpreadsheetApp.openById(LONAS_ID).getName());
   const raiz = DriveApp.getFolderById(CARPETA_RAIZ_ID);
   carpetaHija(raiz, NOMBRE_CARPETA_FOTOS);
   Logger.log('OK, las fotos se guardan en: ' + raiz.getName() + '/' + NOMBRE_CARPETA_FOTOS);

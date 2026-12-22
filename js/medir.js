@@ -74,6 +74,14 @@ function renderMedirResultados(){
   el.querySelectorAll('.medir-item').forEach(b=> b.addEventListener('click', ()=> elegirProductoMedir(b.dataset.codigo)));
 }
 
+// Las lonas (SRU) y tapas (HTTC) tienen dos medidas: la caja y el producto extendido.
+// La misma regla está en tipoLona() de apps-script/medidas.gs
+function tipoLona(p){
+  if((p.subfamilia||'').trim().toLowerCase() === 'repuesto') return null;
+  const m = [p.codigo, p.ref].map(c=>String(c).match(/^(?:O-)?(SRU|HTTC)-/i)).find(Boolean);
+  return m ? m[1].toUpperCase() : null;
+}
+
 /* ---------- Producto elegido ---------- */
 function hayMedidasEscritas(){ return Array.from(document.querySelectorAll('#medirForm input[data-g]')).some(i=>i.value.trim()); }
 
@@ -90,6 +98,10 @@ async function elegirProductoMedir(codigo){
     <div class="meta">${escapeHtml(p.desc)}</div>
     <div class="meta">${escapeHtml([p.familia, p.subfamilia].filter(Boolean).join(' / '))}</div>
     ${stock ? `<div class="meta">Stock ${escapeHtml(stock)}${medirFechaStock ? ' (al ' + escapeHtml(medirFechaStock) + ')' : ''}</div>` : ''}`;
+  const tipo = tipoLona(p);
+  medirEl('medirInterna').style.display = tipo ? 'block' : 'none';
+  medirEl('medirInternaTitulo').textContent = tipo === 'HTTC' ? 'Medida interna: la tapa desplegada' : 'Medida interna: la lona extendida';
+  medirEl('medirProductoTitulo').textContent = tipo ? 'Caja del producto' : 'Producto';
   renderMedirFotos();
   const previo = medirEl('medirPrevio');
   previo.textContent = 'Revisando si ya tiene medidas...';
@@ -97,7 +109,7 @@ async function elegirProductoMedir(codigo){
     const f = await medirAccion('ficha', { codigo });
     if(medirActual !== p) return; // ya eligió otro
     const lista = (t, l)=> l.length ? `<div><b>${t}:</b> ${l.map(x=>escapeHtml(x.dato + ' ' + x.valor)).join(' · ')}</div>` : '';
-    previo.innerHTML = lista('Ya en la empresa', f.empresa) + lista('Medido y por enviar', f.pendiente)
+    previo.innerHTML = (f.lonas ? lista('En la planilla de lonas', f.lonas.datos) : '') + lista('Ya en la empresa', f.empresa) + lista('Medido y por enviar', f.pendiente)
       + (f.enPlanilla ? '' : '<div>Este producto no tiene fila en la planilla de la empresa: sus medidas quedarán en tu registro.</div>')
       || 'Todavía no tiene medidas.';
   }catch(e){ if(medirActual === p) previo.textContent = 'No se pudo revisar si ya tiene medidas.'; console.error(e); }
@@ -180,7 +192,7 @@ function leerNumero(txt, decimales){
 }
 
 function leerFormMedidas(){
-  const m = { producto:{}, bulto:{} };
+  const m = { interna:{}, producto:{}, bulto:{} };
   for(const i of document.querySelectorAll('#medirForm input[data-g]')){
     const c = i.dataset.c;
     const v = leerNumero(i.value, c === 'unidades' ? 0 : c === 'peso' ? 3 : 2);
@@ -191,6 +203,7 @@ function leerFormMedidas(){
     const llenos = ['largo','ancho','alto'].filter(k=>m[g][k] !== '').length;
     if(llenos && llenos < 3) throw new Error(`Faltan datos en la medida del ${g}: van largo, ancho y alto.`);
   }
+  if(!!m.interna.ancho !== !!m.interna.largo) throw new Error('Faltan datos en la medida interna: van ancho y largo.');
   if(!hayMedidasEscritas()) throw new Error('Escribe al menos una medida, un peso o las unidades.');
   return m;
 }
@@ -205,8 +218,15 @@ async function guardarMedidas(){
   btn.disabled = true; btn.textContent = 'Guardando...';
   try{
     const codigo = medirActual.codigo;
-    await medirAccion('guardar', { codigo, medidas });
-    showToast('Medidas guardadas: ' + codigo);
+    let r = await medirAccion('guardar', { codigo, medidas });
+    if(r.conflictos){
+      const detalle = r.conflictos.map(c=>`${c.dato}: hay ${c.antes}, mediste ${c.despues}`).join('\n');
+      if(!r.puedeReemplazar) throw new Error('la planilla de lonas ya tiene otro dato (' + detalle.replace(/\n/g, '; ') + '). Avísale al admin.');
+      if(!confirm(`La planilla de lonas ya tiene otro dato para ${codigo}:\n\n${detalle}\n\n¿Reemplazarlo?`)) throw new Error('dejaste el dato que ya estaba. Borra ese campo si quieres guardar el resto.');
+      r = await medirAccion('guardar', { codigo, medidas, reemplazar: r.conflictos.map(({campo, antes})=>({campo, antes})) });
+      if(r.conflictos) throw new Error('la planilla de lonas cambió recién. Vuelve a guardar.');
+    }
+    showToast(r.lonas && r.lonas.sinFila ? `Guardado, pero ${codigo} no está en la planilla de lonas.` : 'Medidas guardadas: ' + codigo, !!(r.lonas && r.lonas.sinFila));
     cerrarFormMedir();
   }catch(e){ console.error(e); err.textContent = 'No se guardó: ' + e.message; }
   btn.disabled = false; btn.textContent = 'Guardar medidas';
