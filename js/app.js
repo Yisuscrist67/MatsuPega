@@ -1,6 +1,7 @@
 /* Arranque de la app, pestañas y refresco general */
 /* ---------- APP START ---------- */
 function startApp(){
+  ocultarCarga();
   document.getElementById('gate').style.display='none';
   document.getElementById('shell').style.display='block';
   document.getElementById('whoName').textContent = session.nombre + ' · ' + roleLabel(session.role);
@@ -81,11 +82,15 @@ if('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js').catch(err=>console.warn('No se pudo registrar el service worker:', err));
   });
   // Cuando se publica una versión nueva, recarga una vez para usarla de inmediato
-  // (solo si ya había una versión anterior funcionando, para no recargar la primera vez)
+  // (solo si ya había una versión anterior funcionando, para no recargar la primera vez).
+  // Si la persona está escribiendo no recarga, para no borrarle los datos: los archivos
+  // ya se bajaron de internet al abrir, así que no se queda con una versión vieja.
+  const escribiendo = ()=> [...document.querySelectorAll('input:not([readonly]):not([type=checkbox]), textarea')]
+    .some(c=> c.offsetParent && c.value.trim());
   if(navigator.serviceWorker.controller){
     let recargando = false;
     navigator.serviceWorker.addEventListener('controllerchange', ()=>{
-      if(recargando) return;
+      if(recargando || escribiendo()) return;
       recargando = true;
       location.reload();
     });

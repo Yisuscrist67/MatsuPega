@@ -51,7 +51,10 @@ async function loadDriveFolder(folderId){
     console.error(e);
     driveStarted = false;
     msg.style.color = '#E08A8A';
-    msg.textContent = 'No se pudo leer Drive. Revisa que la carpeta sea pública y que la clave de API tenga habilitada la API de Drive.';
+    // 403: la clave de Drive solo funciona en las direcciones autorizadas en Google Cloud (ver README)
+    msg.textContent = /^Drive 403/.test(e.message)
+      ? 'Google no permite leer las fotos desde ' + location.hostname + '. Avísale al admin: falta autorizar esta dirección en la clave de Drive.'
+      : 'No se pudieron cargar las fotos. Revisa tu conexión y vuelve a tocar "Fotos Drive".';
   }
 }
 
