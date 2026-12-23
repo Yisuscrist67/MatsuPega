@@ -119,6 +119,23 @@
         <div id="emptyMsg" class="empty" style="display:none;">No hay solicitudes que coincidan con el filtro.</div>
       </section>
 
+      <section id="viewMedidas" style="display:none;">
+        <div id="consultaBusqueda">
+          <div class="field">
+            <label for="consultaBuscar">Producto</label>
+            <input type="text" id="consultaBuscar" autocomplete="off" placeholder="Código o nombre, ej: tapa ranger">
+          </div>
+          <div id="consultaMsg" class="hint"></div>
+          <div id="consultaResultados"></div>
+        </div>
+        <div id="consultaFicha" style="display:none;">
+          <button class="back-link" id="consultaVolver" style="margin:0 0 10px;">Buscar otro producto</button>
+          <div class="card" id="consultaProducto"></div>
+          <div id="consultaDatos" style="margin-top:14px;"></div>
+          <div id="consultaPedir"></div>
+        </div>
+      </section>
+
       <section id="viewMedir" style="display:none;">
         <div id="medirBusqueda">
           <div class="field">
@@ -280,6 +297,7 @@
 <script src="js/avisos.js"></script>
 <script src="js/medir-familias.js"></script>
 <script src="js/medir.js"></script>
+<script src="js/medidas.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

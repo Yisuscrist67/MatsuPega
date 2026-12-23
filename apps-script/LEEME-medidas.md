@@ -30,12 +30,13 @@ En `js/firebase.js` pega la URL:
 const MEDIDAS_WEBAPP_URL = 'https://script.google.com/macros/s/.../exec';
 ```
 
-### Si ya lo tenías publicado: pasar a la versión 3 (formulario por familia)
+### Si ya lo tenías publicado: pasar a una versión nueva
 1. Copia `medidas.gs` completo y pégalo en el script, reemplazando todo. Guarda con `Ctrl+S`.
 2. **Implementar** → **Gestionar implementaciones** → lápiz → *Versión*: **Nueva versión** → **Implementar**. La URL no cambia.
 
 Hazlo **antes** de publicar la página nueva. La página anterior sigue funcionando con este script. Si la página nueva encuentra el
-script antiguo, no deja guardar los campos nuevos (piezas, paquetes, diámetro y accesorio) y lo avisa.
+script antiguo, no deja guardar los campos nuevos (piezas, paquetes, diámetro y accesorio) y lo avisa. La versión 4 agrega la
+consulta de medidas para quienes piden: sin ella, la pestaña **Medidas** no carga.
 
 ## 5. Probar
 Mide unos 10 productos, aprieta **Enviar a la planilla de la empresa** y revisa la planilla

@@ -19,6 +19,7 @@ js/reporte.js       → reporte mensual (admin y encargado)
 js/avisos.js        → aviso de horario de bodega y notificaciones de solicitudes nuevas
 js/medir-familias.js → qué campos pide Medir según la familia del producto
 js/medir.js         → pestaña Medir: foto a Drive, medidas y envío a la planilla (admin y encargado)
+js/medidas.js       → pestaña Medidas: ver las medidas de un producto y pedir que lo midan (quienes piden)
 js/app.js           → arranque de la app (se carga al final) + registro de la PWA
 manifest.webmanifest → datos para instalar como app (nombre, colores, íconos)
 sw.js               → service worker: guarda los archivos de la página en caché
@@ -32,9 +33,9 @@ Los scripts se cargan en ese orden al final de `index.html`; `app.js` siempre va
 
 | Perfil | Qué hace | Prioridad de sus solicitudes |
 |---|---|---|
-| Dueño | Pide fotos | Alta (sale arriba y en rojo en el Tablero) |
-| Encargado de área | Pide fotos | Media (sale arriba y en amarillo) |
-| Vendedora | Pide fotos | Normal |
+| Dueño | Pide fotos y medidas, y ve las medidas | Alta (sale arriba y en rojo en el Tablero) |
+| Encargado de área | Pide fotos y medidas, y ve las medidas | Media (sale arriba y en amarillo) |
+| Vendedora | Pide fotos y medidas, y ve las medidas | Normal |
 | Encargado de bodega | Atiende el Tablero y sube las fotos | — |
 | Admin | Todo, incluido aprobar usuarios y asignar perfiles | — |
 

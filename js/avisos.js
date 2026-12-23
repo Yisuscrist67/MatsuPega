@@ -81,7 +81,7 @@ function avisarSolicitud(id, r){
   const prio = prioridadDe(r);
   const quien = r.vendedora || 'Alguien';
   const rol = r.rolSolicitante && r.rolSolicitante !== 'vendedora' ? ' (' + roleLabel(r.rolSolicitante) + ')' : '';
-  const titulo = (prio === 'alta' ? '¡Urgente! ' : '') + 'Nueva solicitud de ' + quien + rol;
+  const titulo = (prio === 'alta' ? '¡Urgente! ' : '') + (r.tipo === 'medida' ? 'Piden una medida: ' : 'Nueva solicitud de ') + quien + rol;
   const cuerpo = padNum(r.numero) + ' · ' + (r.producto || '') + (etiquetaPrioridad(prio) ? ' · ' + etiquetaPrioridad(prio) : '');
 
   // Dentro de la app siempre sale el mensajito de abajo
