@@ -20,6 +20,7 @@ js/avisos.js        → aviso de horario de bodega y notificaciones de solicitud
 js/medir-familias.js → qué campos pide Medir según la familia del producto
 js/medir.js         → pestaña Medir: foto a Drive, medidas y envío a la planilla (admin y encargado)
 js/medidas.js       → pestaña Medidas: ver las medidas de un producto y pedir que lo midan (quienes piden)
+js/menu.js          → menú lateral del celular (botón de tres líneas)
 js/app.js           → arranque de la app (se carga al final) + registro de la PWA
 manifest.webmanifest → datos para instalar como app (nombre, colores, íconos)
 sw.js               → service worker: guarda los archivos de la página en caché

@@ -60,7 +60,12 @@ function setTab(which){
   document.getElementById('viewMedidas').style.display = which==='medidas' ? 'block':'none';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.remove('active'));
   const map = {new:'tabNew', mine:'tabMine', board:'tabBoard', medir:'tabMedir', medidas:'tabMedidas', prod:'tabProd', usuarios:'tabUsuarios', galeria:'tabGaleria', drive:'tabDrive'};
-  document.getElementById(map[which])?.classList.add('active');
+  const boton = document.getElementById(map[which]);
+  if(boton){
+    boton.classList.add('active');
+    document.getElementById('tituloPestana').textContent = boton.firstChild.textContent.trim(); // sin el número
+  }
+  window.scrollTo(0, 0);
 }
 
 function refreshAll(){

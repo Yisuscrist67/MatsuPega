@@ -126,6 +126,7 @@ function iniciarAuth(){
       const estabaDentro = !!session;
       session = null;
       olvidarMedidas();
+      cerrarMenuYa();
       hideConn();
       mostrarIngreso();
       // Solo volver al inicio si venía de la app; así no se borra el mensaje

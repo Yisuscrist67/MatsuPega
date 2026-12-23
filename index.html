@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Tablero de Solicitudes — Fotos de Producto</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -66,19 +66,26 @@
 
   <div id="shell" style="display:none;">
     <header class="top">
+      <button id="btnMenu" class="btn-menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        <span id="menuAvisos" class="menu-avisos" aria-hidden="true" hidden>0</span>
+      </button>
+      <div id="tituloPestana" class="titulo-pestana"></div>
       <div class="htitle">
         <h1>Solicitudes de Fotos</h1>
         <div class="tag">Tablero compartido del equipo</div>
       </div>
-      <div class="whoami">
-        <div><b id="whoName"></b></div>
+      <div class="whoami" id="whoami">
+        <div id="whoDatos"><b id="whoName"></b></div>
+        <div id="whoAcciones">
         <button class="btn-logout" id="btnAvisos" hidden>Activar avisos</button>
         <button class="btn-logout" id="btnReporte" style="display:none;">Reporte mensual</button>
         <button class="btn-logout" id="btnLogout">Cerrar sesión</button>
+        </div>
       </div>
     </header>
 
-    <nav class="tabs" id="tabs"></nav>
+    <div id="lugarTabs"><nav class="tabs" id="tabs" aria-label="Pestañas"></nav></div>
 
     <main>
       <section id="viewNew">
@@ -109,7 +116,7 @@
         <div class="filters">
           <select id="fVendedora"><option value="">Todas las vendedoras</option></select>
           <select id="fEstado">
-            <option value="">Todos los estados</option>
+            <option value="">Estado: todos</option>
             <option value="pendiente">Pendientes</option>
             <option value="completada">Completadas</option>
           </select>
@@ -228,6 +235,20 @@
     </main>
   </div>
 </div>
+<!-- Menú del celular: js/menu.js trae aquí las pestañas y los botones de la cuenta -->
+<dialog id="menu" class="menu" aria-label="Menú">
+  <div class="menu-deslizador">
+    <div id="menuHoja" class="menu-hoja">
+      <div class="menu-arriba">
+        <div id="menuCuenta" class="menu-cuenta"></div>
+        <button class="modal-close" aria-label="Cerrar menú" autofocus>&times;</button>
+      </div>
+      <div id="menuPestanas"></div>
+      <div id="menuAcciones" class="menu-acciones"></div>
+    </div>
+  </div>
+</dialog>
+
 <div id="toast" class="toast"></div>
 
 <!-- Instalar como app (se muestra solo cuando el navegador lo permite) -->
@@ -301,6 +322,7 @@
 <script src="js/medir-familias.js"></script>
 <script src="js/medir.js"></script>
 <script src="js/medidas.js"></script>
+<script src="js/menu.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

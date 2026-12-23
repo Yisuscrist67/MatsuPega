@@ -4,7 +4,7 @@
 
    IMPORTANTE: cuando cambies archivos de la página, sube el número de VERSION
    para que los teléfonos descarguen la versión nueva. */
-const VERSION = 'v11';
+const VERSION = 'v12';
 const CACHE = 'matsupega-shell-' + VERSION;
 
 const SHELL = [
@@ -27,6 +27,7 @@ const SHELL = [
   'js/medir-familias.js',
   'js/medir.js',
   'js/medidas.js',
+  'js/menu.js',
   'js/app.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
