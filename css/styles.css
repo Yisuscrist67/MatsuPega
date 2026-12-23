@@ -175,3 +175,5 @@ nav.tabs button{white-space:nowrap;padding-left:12px;padding-right:12px;}
 .medir-ayuda b, .medir-queda b{color:var(--canvas);}
 .medir-queda{font-size:13px;color:var(--ink-dim);margin:-6px 0 12px;}
 .medir-queda:empty{display:none;}
+.medir-plegado{margin:4px 0 16px;}
+.medir-plegado summary{cursor:pointer;padding:10px 0;font-size:14px;color:var(--canvas);}

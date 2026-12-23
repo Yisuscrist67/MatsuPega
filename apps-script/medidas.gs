@@ -16,6 +16,8 @@
  */
 
 /* ---------- CONFIGURACIÓN ---------- */
+const VERSION_SCRIPT = 3; // la página la revisa antes de mandar los campos nuevos
+
 // Planilla de la empresa "Informacion de productos". De aquí salen los códigos.
 const PLANILLA_EMPRESA_ID = '1pjrS2Tulnw9mUhNcFKSyX0yrU6XEVwx0X3JEEshx3QQ';
 
@@ -31,9 +33,9 @@ const LONAS_ID = '1oTGXjIYXB-QYskQIj3Lq5bn0pIHILEad_92GTwEsMW8';
 // Pestaña de cada tipo y los títulos de sus columnas
 const LONAS = {
   SRU:  { pestana: 'Medidas', interna: 'Medidas (Ancho x Largo)', caja: 'Medidas de caja', peso: 'Peso de caja (kg)' },
-  HTTC: { pestana: 'HTTC', interna: 'medidas desplegadas(AnchoxLargo)', caja: 'caja', peso: 'peso en kg' }
+  HTTC: { pestana: 'HTTC', interna: 'medidas desplegadas(AnchoxLargo)', caja: 'caja', peso: 'peso en kg', accesorio: 'Accesorio' }
 };
-const DATOS_LONAS = { interna: 'Medida interna', caja: 'Caja', peso: 'Peso de caja' };
+const DATOS_LONAS = { interna: 'Medida interna', caja: 'Caja', peso: 'Peso de caja', accesorio: 'Accesorio' }; // las lonas no tienen accesorio
 
 const CARPETA_RAIZ_ID = '1wncZGyHVe8Ylkme8ftLGG3zAYyzGbBiN'; // la misma de "Fotos Drive"
 const NOMBRE_CARPETA_FOTOS = 'Fotos productos';
@@ -55,7 +57,12 @@ const CAMPOS = {
   pesoProducto:   { nombre: 'Peso producto',      columnas: ['peso unidad', 'peso set'] },
   medidaBulto:    { nombre: 'Medida bulto',       columnas: ['medida bulto'] },
   pesoBulto:      { nombre: 'Peso bulto',         columnas: ['peso bulto'] },
-  unidadesBulto:  { nombre: 'Unidades por bulto', columnas: ['unidades x bulto'] }
+  unidadesBulto:  { nombre: 'Unidades por bulto', columnas: ['unidades x bulto'] },
+  unidadesPaquete: { nombre: 'Unidades por paquete', columnas: ['unidad x paquete'] },
+  paquetesBulto:  { nombre: 'Paquetes por bulto', columnas: ['paquetes x bulto'] },
+  piezas:         { nombre: 'Piezas del set',     columnas: ['piezas'] },
+  // La empresa no tiene dónde guardarlo: queda en el registro como "sin lugar en la planilla"
+  medidaDisco:    { nombre: 'Diámetro x alto',    columnas: [] }
 };
 // Textos que la empresa usa cuando todavía no tiene el dato: cuentan como vacío
 const VALORES_VACIOS = ['', '-', 'pendiente', 'desconocido'];
@@ -64,7 +71,7 @@ const COLS_REGISTRO = ['Fecha', 'Codigo', 'Referencia', 'Descripcion', 'Familia'
   'Prod largo', 'Prod ancho', 'Prod alto', 'Prod peso',
   'Bulto largo', 'Bulto ancho', 'Bulto alto', 'Bulto peso', 'Unidades x bulto',
   'Registrado por', 'Estado', 'Destino', 'Fecha envio', 'Enviado por',
-  'Interna ancho', 'Interna largo']; // las columnas nuevas van al final
+  'Interna ancho', 'Interna largo', 'Accesorio', 'Diametro', 'Disco alto', 'Piezas', 'Unidades x paquete', 'Paquetes x bulto']; // las columnas nuevas van al final
 const COLS_FOTOS = ['Fecha', 'Codigo', 'Archivo', 'Link', 'Subida por'];
 const COLS_HISTORIAL = ['Fecha', 'Enviado por', 'Destino', 'Codigo', 'Pestaña', 'Celda', 'Dato', 'Antes', 'Despues'];
 
@@ -160,6 +167,7 @@ function leerCatalogo() {
 function catalogo() {
   const cat = leerCatalogo();
   return {
+    version: VERSION_SCRIPT,
     fechaStock: cat.fechaStock,
     productos: cat.productos.map(p => [p.codigo, p.ref, p.desc, p.familia, p.subfamilia, p.b11, p.b3])
   };
@@ -250,24 +258,38 @@ function guardar(body, usuario) {
   const pesoBulto = numero((m.bulto || {}).peso, 2000, 'Peso del bulto');
   const unidades = numero((m.bulto || {}).unidades, 100000, 'Unidades por bulto', true);
   const datos = prod.concat([pesoProd], bulto, [pesoBulto, unidades]);
-  const soloInterna = datos.every(x => x === '');
+  // Campos que solo pide el formulario de algunas familias
+  const disco = ['diametro', 'alto'].map(k => numero((m.disco || {})[k], 1000, 'Disco (' + k + ')'));
+  if ((disco[0] === '') !== (disco[1] === '')) throw new Error('faltan el diámetro o el alto');
+  const extras = disco.concat([
+    numero((m.producto || {}).piezas, 1000, 'Piezas del set', true),
+    numero((m.bulto || {}).unidadesPaquete, 100000, 'Unidades por paquete', true),
+    numero((m.bulto || {}).paquetes, 100000, 'Paquetes por bulto', true)
+  ]);
+  // Sin nada para la empresa: solo se anotó la medida interna o el accesorio de una lona o tapa
+  const soloInterna = datos.concat(extras).every(x => x === '');
 
   // Medida interna: la lona o tapa extendida. Solo ancho y largo, y solo para SRU y HTTC
   const interna = ['ancho', 'largo'].map(k => numero((m.interna || {})[k], 1000, 'Medida interna (' + k + ')'));
   if ((interna[0] === '') !== (interna[1] === '')) throw new Error('Medida interna: falta el ancho o el largo');
   const tipo = tipoLona(p);
   if (interna[0] !== '' && !tipo) throw new Error('la medida interna es solo para lonas y tapas');
-  if (soloInterna && interna[0] === '') throw new Error('no hay medidas para guardar');
+  const accesorio = String((m.interna || {}).accesorio || '').trim().toLowerCase();
+  if (accesorio && !/^(no|\d{1,3}(,\d{1,2})?(x\d{1,3}(,\d{1,2})?)?)$/.test(accesorio)) throw new Error('el accesorio no es válido');
+  if (accesorio && tipo !== 'HTTC') throw new Error('el accesorio es solo para tapas');
+  if (soloInterna && interna[0] === '' && !accesorio) throw new Error('no hay medidas para guardar');
 
   return conCandado(() => {
     let lonas = null;
     if (tipo) {
-      lonas = guardarEnLonas(p, tipo, valoresLonas(interna, prod, pesoProd, bulto, pesoBulto, unidades), body.reemplazar || [], usuario);
+      const nuevos = valoresLonas(interna, prod, pesoProd, bulto, pesoBulto, unidades);
+      if (accesorio) nuevos.accesorio = accesorio;
+      lonas = guardarEnLonas(p, tipo, nuevos, body.reemplazar || [], usuario);
       if (lonas.conflictos) return { conflictos: lonas.conflictos, puedeReemplazar: ROLES_ENVIO.indexOf(usuario.rol) !== -1 };
     }
     const estado = !soloInterna ? ESTADO.PENDIENTE : lonas.sinFila ? ESTADO.LONAS_SIN_FILA : ESTADO.LONAS;
     agregarFilas('Registro', COLS_REGISTRO, [
-      [ahora(), p.codigo, p.ref, p.desc, p.familia, p.subfamilia].concat(datos, [usuario.nombre, estado, '', '', ''], interna)
+      [ahora(), p.codigo, p.ref, p.desc, p.familia, p.subfamilia].concat(datos, [usuario.nombre, estado, '', '', ''], interna, [accesorio], extras)
     ]);
     return { lonas: lonas };
   });
@@ -299,7 +321,7 @@ function ubicarLona(p, tipo) {
   const filas = hoja.getDataRange().getDisplayValues();
   const titulos = filas[0].map(norm);
   const col = {};
-  Object.keys(DATOS_LONAS).forEach(k => {
+  Object.keys(DATOS_LONAS).filter(k => conf[k]).forEach(k => {
     col[k] = titulos.indexOf(norm(conf[k]));
     if (col[k] < 0) throw new Error('la planilla de lonas ya no tiene la columna "' + conf[k] + '"');
   });
@@ -357,6 +379,10 @@ function leerPendientes() {
     poner('medidaBulto', medida('Bulto'));
     poner('pesoBulto', v('Bulto peso'));
     poner('unidadesBulto', v('Unidades x bulto'));
+    poner('unidadesPaquete', v('Unidades x paquete'));
+    poner('paquetesBulto', v('Paquetes x bulto'));
+    poner('piezas', v('Piezas'));
+    poner('medidaDisco', v('Diametro') === '' ? '' : v('Diametro') + ' x ' + v('Disco alto'));
   });
   return { hoja: hoja, indice: i, productos: Object.keys(porCodigo).map(k => porCodigo[k]) };
 }
@@ -510,7 +536,7 @@ function ficha(body) {
     empresa: empresa,
     lonas: tipo ? {
       enPlanilla: !!l,
-      datos: l ? Object.keys(DATOS_LONAS).filter(k => !esVacio(l.valores[l.col[k]])).map(k => ({ dato: DATOS_LONAS[k], valor: String(l.valores[l.col[k]]) })) : []
+      datos: l ? Object.keys(l.col).filter(k => !esVacio(l.valores[l.col[k]])).map(k => ({ dato: DATOS_LONAS[k], valor: String(l.valores[l.col[k]]) })) : []
     } : null,
     pendiente: mio ? Object.keys(mio.valores).map(c => ({ dato: CAMPOS[c].nombre, valor: String(mio.valores[c]) })) : []
   };
@@ -535,6 +561,8 @@ function hojaRegistro(nombre, titulos) {
     hoja.setFrozenRows(1);
   } else if (hoja.getLastColumn() < titulos.length) {
     // Se agregaron columnas al final desde que se creó la pestaña
+    const faltan = titulos.length - hoja.getMaxColumns();
+    if (faltan > 0) hoja.insertColumnsAfter(hoja.getMaxColumns(), faltan);
     hoja.getRange(1, 1, 1, titulos.length).setValues([titulos]).setFontWeight('bold');
   }
   return hoja;

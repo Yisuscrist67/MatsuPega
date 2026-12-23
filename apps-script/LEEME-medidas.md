@@ -30,6 +30,13 @@ En `js/firebase.js` pega la URL:
 const MEDIDAS_WEBAPP_URL = 'https://script.google.com/macros/s/.../exec';
 ```
 
+### Si ya lo tenías publicado: pasar a la versión 3 (formulario por familia)
+1. Copia `medidas.gs` completo y pégalo en el script, reemplazando todo. Guarda con `Ctrl+S`.
+2. **Implementar** → **Gestionar implementaciones** → lápiz → *Versión*: **Nueva versión** → **Implementar**. La URL no cambia.
+
+Hazlo **antes** de publicar la página nueva. La página anterior sigue funcionando con este script. Si la página nueva encuentra el
+script antiguo, no deja guardar los campos nuevos (piezas, paquetes, diámetro y accesorio) y lo avisa.
+
 ## 5. Probar
 Mide unos 10 productos, aprieta **Enviar a la planilla de la empresa** y revisa la planilla
 **COPIA DE PRUEBA - Informacion de productos (MatsuPega)**. En esa copia el stock y la subfamilia salen con error
