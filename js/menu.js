@@ -1,18 +1,16 @@
-/* Menú lateral del celular (botón de tres líneas).
-   En pantallas chicas, las pestañas y los botones de la cuenta se mudan del encabezado al menú;
-   en el computador vuelven a su lugar. Son los mismos botones, no copias. */
+/* Menú lateral: fijo al costado en el computador, y detrás del botón de tres líneas en el celular.
+   Al cambiar el ancho, las pestañas y los botones de la cuenta se mudan de uno a otro: no son copias. */
 (function menuCelular(){
   const el = id => document.getElementById(id);
   const menu = el('menu'), abrir = el('btnMenu'), hoja = el('menuHoja');
   const deslizador = menu.querySelector('.menu-deslizador');
-  const chica = window.matchMedia('(max-width: 700px)');
+  const chica = window.matchMedia('(max-width: 900px)');
 
   // [elemento, dónde va en el celular, dónde va en el computador]
   const mudanzas = [
-    [el('whoDatos'), el('menuCuenta'), el('whoami')],
+    [el('whoDatos'), el('menuCuenta'), el('lugarCuenta')],
     [el('tabs'), el('menuPestanas'), el('lugarTabs')],
-    [el('btnInstalar'), el('menuAcciones'), document.body],
-    [el('whoAcciones'), el('menuAcciones'), el('whoami')]
+    ...['btnInstalar', 'btnAvisos', 'btnReporte', 'btnLogout'].map(id=> [el(id), el('menuAcciones'), el('lugarAcciones')])
   ];
   function acomodar(){
     if(!chica.matches) cerrarYa();

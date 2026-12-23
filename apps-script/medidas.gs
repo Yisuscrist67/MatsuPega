@@ -18,7 +18,7 @@
  */
 
 /* ---------- CONFIGURACIÓN ---------- */
-const VERSION_SCRIPT = 5; // la página la revisa antes de mandar los campos nuevos
+const VERSION_SCRIPT = 6; // la página la revisa antes de mandar los campos nuevos
 
 // Planilla de la empresa "Informacion de productos". De aquí salen los códigos.
 const PLANILLA_EMPRESA_ID = '1pjrS2Tulnw9mUhNcFKSyX0yrU6XEVwx0X3JEEshx3QQ';
@@ -44,7 +44,8 @@ const NOMBRE_CARPETA_FOTOS = 'Fotos productos';
 
 const FIREBASE_API_KEY = 'AIzaSyDH40dDTcP1eAzfGin_MrU4gC9TD7A0Two';
 const FIREBASE_PROJECT_ID = 'lolaso-87abc';
-const ROLES_BODEGA = ['admin', 'encargado']; // pueden medir y subir fotos
+const ROLES_BODEGA = ['admin', 'encargado']; // pueden subir fotos y ver el stock
+const ROLES_MEDIR = ['admin', 'encargado', 'encargado_area']; // pueden anotar medidas
 const ROLES_CONSULTA = ['admin', 'encargado', 'vendedora', 'encargado_area', 'dueno']; // pueden ver medidas
 const ROLES_ENVIO = ['admin'];               // pueden enviar a la planilla de la empresa
 const TAMANO_MAXIMO = 8 * 1024 * 1024;       // 8 MB por foto
@@ -95,9 +96,9 @@ function doPost(e) {
       catalogo:    { roles: ROLES_CONSULTA, fn: catalogo },
       consultar:   { roles: ROLES_CONSULTA, fn: consultar },
       consulta:    { roles: ROLES_CONSULTA, fn: consulta },
-      ficha:       { roles: ROLES_BODEGA, fn: ficha },
+      ficha:       { roles: ROLES_MEDIR, fn: ficha },
       subirFoto:   { roles: ROLES_BODEGA, fn: subirFoto },
-      guardar:     { roles: ROLES_BODEGA, fn: guardar },
+      guardar:     { roles: ROLES_MEDIR, fn: guardar },
       vistaPrevia: { roles: ROLES_ENVIO,  fn: vistaPrevia },
       enviar:      { roles: ROLES_ENVIO,  fn: enviar },
       descartar:   { roles: ROLES_ENVIO,  fn: descartar }
