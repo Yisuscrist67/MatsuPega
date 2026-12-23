@@ -5,6 +5,7 @@ function puedeMedir(){ return !!session && ROLES_MEDIR.includes(session.role); }
 let medirCatalogo = null;   // [{codigo, ref, desc, familia, subfamilia, b11, b3, texto}]
 let medirFechaStock = '';
 let medirCargando = false;
+let medirVersion = 0;        // versión del script publicado; los campos nuevos necesitan la 3
 let medirActual = null;     // producto elegido
 let medirFotos = [];        // {dataUrl, estado:'subiendo'|'lista'|'error', id, producto}
 let medirPrevia = null;     // última vista previa del envío
@@ -37,6 +38,7 @@ async function initMedir(){
   try{
     const r = await medirAccion('catalogo');
     medirFechaStock = r.fechaStock || '';
+    medirVersion = r.version || 0;
     medirCatalogo = r.productos.map(([codigo, ref, desc, familia, subfamilia, b11, b3])=>({
       codigo, ref, desc, familia, subfamilia, b11, b3,
       texto: sinTildes([codigo, ref, desc, familia, subfamilia].join(' '))
@@ -88,12 +90,12 @@ function conOrden(dato){ return ORDEN_LONAS[dato] ? `${dato} (${ORDEN_LONAS[dato
 
 // Muestra cómo va a quedar escrita la medida, para notar un ancho y largo cambiados antes de guardar
 function mostrarComoQueda(){
+  if(!medirActual || !tipoLona(medirActual)) return;
   const armar = (g, campos)=>{
     const v = campos.map(c=> leerNumero(medirEl(`m_${g}_${c}`).value, 2));
     return v.every(Boolean) ? v.map(n=>String(n).replace('.', ',')).join('x') : '';
   };
-  const tipo = medirActual && tipoLona(medirActual);
-  const poner = (id, texto, orden)=>{ medirEl(id).innerHTML = tipo && texto ? `Se guarda así: <b>${texto}</b> (${orden})` : ''; };
+  const poner = (id, texto, orden)=>{ medirEl(id).innerHTML = texto ? `Se guarda así: <b>${texto}</b> (${orden})` : ''; };
   poner('medirQuedaInterna', armar('interna', ['ancho','largo']), ORDEN_LONAS['Medida interna']);
   const cambiados = leerNumero(medirEl('m_producto_ancho').value, 2) > leerNumero(medirEl('m_producto_largo').value, 2);
   poner('medirQuedaCaja', armar('producto', ['largo','ancho','alto']), ORDEN_LONAS['Caja'] + (cambiados ? '. Revisa: en Largo va el lado más largo' : ''));
@@ -106,6 +108,7 @@ async function elegirProductoMedir(codigo){
   medirActual = medirCatalogo.find(p=>p.codigo === codigo);
   if(!medirActual) return;
   medirFotos = [];
+  medirEl('medirCampos').innerHTML = htmlFormulario(formularioDe(medirActual));
   limpiarMedidas();
   medirEl('medirBusqueda').style.display = 'none';
   medirEl('medirForm').style.display = 'block';
@@ -115,10 +118,6 @@ async function elegirProductoMedir(codigo){
     <div class="meta">${escapeHtml(p.desc)}</div>
     <div class="meta">${escapeHtml([p.familia, p.subfamilia].filter(Boolean).join(' / '))}</div>
     ${stock ? `<div class="meta">Stock ${escapeHtml(stock)}${medirFechaStock ? ' (al ' + escapeHtml(medirFechaStock) + ')' : ''}</div>` : ''}`;
-  const tipo = tipoLona(p);
-  medirEl('medirInterna').style.display = tipo ? 'block' : 'none';
-  medirEl('medirInternaTitulo').textContent = tipo === 'HTTC' ? 'Medida interna de la tapa desplegada (Ancho x Largo)' : 'Medida interna de la lona extendida (Ancho x Largo)';
-  medirEl('medirProductoTitulo').textContent = tipo ? 'Caja del producto' : 'Producto';
   renderMedirFotos();
   const previo = medirEl('medirPrevio');
   previo.textContent = 'Revisando si ya tiene medidas...';
@@ -209,19 +208,34 @@ function leerNumero(txt, decimales){
   return n > 0 ? n : null;
 }
 
+// Accesorio de una tapa: "161", "160 x 15" o "no". Se guarda con coma y sin espacios
+function leerAccesorio(txt){
+  const s = txt.trim().toLowerCase().replace(/\s+/g, '').replace(/\./g, ',');
+  return !s || /^(no|\d{1,3}(,\d{1,2})?(x\d{1,3}(,\d{1,2})?)?)$/.test(s) ? s : null;
+}
+
 function leerFormMedidas(){
-  const m = { interna:{}, producto:{}, bulto:{} };
+  const m = { interna:{}, producto:{}, bulto:{}, disco:{} };
   for(const i of document.querySelectorAll('#medirForm input[data-g]')){
-    const c = i.dataset.c;
-    const v = leerNumero(i.value, c === 'unidades' ? 0 : c === 'peso' ? 3 : 2);
-    if(v === null){ i.focus(); throw new Error(`Revisa "${i.value}": escribe solo el número, por ejemplo 38,5.`); }
-    m[i.dataset.g][c] = v;
+    const { tipo, nuevo, label } = CAMPOS_MEDIR[i.dataset.g + '.' + i.dataset.c];
+    const v = tipo === 'accesorio' ? leerAccesorio(i.value) : leerNumero(i.value, { entero:0, kg:3 }[tipo] ?? 2);
+    if(v === null || (v && nuevo && medirVersion < 3)){
+      const plegado = i.closest('details');
+      if(plegado) plegado.open = true;
+      i.focus();
+      // Con el script anterior ese dato se perdería sin aviso
+      if(v) throw new Error(`Todavía no se puede guardar "${label}": falta publicar la versión nueva del script.`);
+      throw new Error(tipo === 'accesorio' ? `Revisa "${i.value}": el accesorio va como 161, 160x15 o no.`
+        : `Revisa "${i.value}": escribe solo el número${tipo === 'entero' ? ', sin decimales' : ', por ejemplo 38,5'}.`);
+    }
+    m[i.dataset.g][i.dataset.c] = v;
   }
   for(const g of ['producto','bulto']){
-    const llenos = ['largo','ancho','alto'].filter(k=>m[g][k] !== '').length;
+    const llenos = ['largo','ancho','alto'].filter(k=>m[g][k]).length;
     if(llenos && llenos < 3) throw new Error(`Faltan datos en la medida del ${g}: van largo, ancho y alto.`);
   }
   if(!!m.interna.ancho !== !!m.interna.largo) throw new Error('Faltan datos en la medida interna: van ancho y largo.');
+  if(!!m.disco.diametro !== !!m.disco.alto) throw new Error('Faltan datos: van diámetro y alto.');
   if(!hayMedidasEscritas()) throw new Error('Escribe al menos una medida, un peso o las unidades.');
   return m;
 }
@@ -327,7 +341,7 @@ async function descartarMedidas(b){
 }
 
 medirEl('medirBuscar').addEventListener('input', renderMedirResultados);
-document.querySelectorAll('#medirForm input[data-g]').forEach(i=> i.addEventListener('input', mostrarComoQueda));
+medirEl('medirCampos').addEventListener('input', mostrarComoQueda);
 medirEl('medirCamara').addEventListener('change', alElegirFotos);
 medirEl('medirArchivo').addEventListener('change', alElegirFotos);
 medirEl('btnTomarFoto').addEventListener('click', ()=> medirEl('medirCamara').click());

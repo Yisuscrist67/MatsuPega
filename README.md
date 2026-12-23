@@ -17,6 +17,7 @@ js/productos.js     → catálogo de productos (admin)
 js/usuarios.js      → usuarios y roles (admin)
 js/reporte.js       → reporte mensual (admin y encargado)
 js/avisos.js        → aviso de horario de bodega y notificaciones de solicitudes nuevas
+js/medir-familias.js → qué campos pide Medir según la familia del producto
 js/medir.js         → pestaña Medir: foto a Drive, medidas y envío a la planilla (admin y encargado)
 js/app.js           → arranque de la app (se carga al final) + registro de la PWA
 manifest.webmanifest → datos para instalar como app (nombre, colores, íconos)
