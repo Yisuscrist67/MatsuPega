@@ -35,8 +35,12 @@ service cloud.firestore {
       // Cualquier usuario aprobado crea solicitudes, pero solo a su nombre y pendientes
       allow create: if isApproved()
         && request.resource.data.estado == 'pendiente'
-        && request.resource.data.vendedoraUid == request.auth.uid;
-      // Completar, reabrir y eliminar: solo encargado de bodega y admin
+        && request.resource.data.vendedoraUid == request.auth.uid
+        // La prioridad, si viene, tiene que corresponder al perfil de quien pide
+        && (!('rolSolicitante' in request.resource.data) || request.resource.data.rolSolicitante == me().rol)
+        && (!('prioridad' in request.resource.data)
+            || request.resource.data.prioridad == {'dueno': 'alta', 'encargado_area': 'media'}.get(me().rol, 'normal'));
+      // Completar, reabrir y eliminar: solo encargado y admin
       allow update, delete: if isStaff();
       // El encargado de área también anota medidas: al guardarlas puede cerrar esa solicitud, y nada más
       allow update: if isApproved() && me().rol == 'encargado_area'
