@@ -15,18 +15,20 @@ function startApp(){
   refreshAll();
   // Los códigos y las medidas se van bajando desde ya, para que Medir y Medidas abran al instante
   medirCatalogo = null; consultaMedidas = null; consultaFecha = 0;
+  volverAConsultar(); cerrarFormMedir(); // nada abierto de otra cuenta o perfil
   if(esSolicitante(session.role)) initMedidas(); else initMedir();
 }
 
 function buildTabs(){
   const tabs = document.getElementById('tabs');
   if(esSolicitante(session.role)){
-    tabs.innerHTML = `<button id="tabNew" class="active">Nueva solicitud</button><button id="tabMine">Mis solicitudes <span id="listasCount" class="badge-count" style="display:none">0</span></button><button id="tabMedidas">Medidas</button><button id="tabGaleria">Galería</button><button id="tabDrive">Fotos Drive</button>`;
+    tabs.innerHTML = `<button id="tabNew" class="active">Nueva solicitud</button><button id="tabMine">Mis solicitudes <span id="listasCount" class="badge-count" style="display:none">0</span></button><button id="tabMedidas">Medidas</button>${puedeMedir() ? '<button id="tabMedir">Medir</button>' : ''}<button id="tabGaleria">Galería</button><button id="tabDrive">Fotos Drive</button>`;
     document.getElementById('tabNew').addEventListener('click', ()=>setTab('new'));
     document.getElementById('tabMine').addEventListener('click', ()=>{ setTab('mine'); renderMine(); contarListas(); });
     document.getElementById('tabGaleria').addEventListener('click', ()=>{ setTab('galeria'); renderGaleria(); });
     document.getElementById('tabDrive').addEventListener('click', ()=>{ setTab('drive'); initDrive(); });
     document.getElementById('tabMedidas').addEventListener('click', ()=>{ setTab('medidas'); initMedidas(); });
+    document.getElementById('tabMedir')?.addEventListener('click', ()=>{ setTab('medir'); initMedir(); });
     setTab('new');
     document.getElementById('vendedora').value = session.nombre;
   } else {
@@ -60,7 +62,12 @@ function setTab(which){
   document.getElementById('viewMedidas').style.display = which==='medidas' ? 'block':'none';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.remove('active'));
   const map = {new:'tabNew', mine:'tabMine', board:'tabBoard', medir:'tabMedir', medidas:'tabMedidas', prod:'tabProd', usuarios:'tabUsuarios', galeria:'tabGaleria', drive:'tabDrive'};
-  document.getElementById(map[which])?.classList.add('active');
+  const boton = document.getElementById(map[which]);
+  if(boton){
+    boton.classList.add('active');
+    document.getElementById('tituloPestana').textContent = boton.firstChild.textContent.trim(); // sin el número
+  }
+  window.scrollTo(0, 0);
 }
 
 function refreshAll(){

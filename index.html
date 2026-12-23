@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Tablero de Solicitudes — Fotos de Producto</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -65,20 +65,33 @@
   </div>
 
   <div id="shell" style="display:none;">
+   <div class="marco">
+    <!-- Menú lateral del computador. En el celular sus partes se mudan al menú ☰ (js/menu.js) -->
+    <aside class="lateral panel">
+      <div class="lateral-marca">
+        <img src="icons/icon-192.png" width="40" height="40" alt="">
+        <div class="htitle">
+          <h1>Solicitudes de Fotos</h1>
+          <div class="tag">Tablero compartido del equipo</div>
+        </div>
+      </div>
+      <div class="whoami" id="lugarCuenta"><div id="whoDatos"><b id="whoName"></b></div></div>
+      <div id="lugarTabs"><nav class="tabs" id="tabs" aria-label="Pestañas"></nav></div>
+      <div class="menu-acciones" id="lugarAcciones">
+        <button id="btnInstalar" class="install-btn" hidden>Instalar app</button>
+        <button id="btnAvisos" hidden>Activar avisos</button>
+        <button id="btnReporte" style="display:none;">Reporte mensual</button>
+        <button id="btnLogout">Cerrar sesión</button>
+      </div>
+    </aside>
+    <div class="contenido">
     <header class="top">
-      <div class="htitle">
-        <h1>Solicitudes de Fotos</h1>
-        <div class="tag">Tablero compartido del equipo</div>
-      </div>
-      <div class="whoami">
-        <div><b id="whoName"></b></div>
-        <button class="btn-logout" id="btnAvisos" hidden>Activar avisos</button>
-        <button class="btn-logout" id="btnReporte" style="display:none;">Reporte mensual</button>
-        <button class="btn-logout" id="btnLogout">Cerrar sesión</button>
-      </div>
+      <button id="btnMenu" class="btn-menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        <span id="menuAvisos" class="menu-avisos" aria-hidden="true" hidden>0</span>
+      </button>
+      <div id="tituloPestana" class="titulo-pestana"></div>
     </header>
-
-    <nav class="tabs" id="tabs"></nav>
 
     <main>
       <section id="viewNew">
@@ -109,7 +122,7 @@
         <div class="filters">
           <select id="fVendedora"><option value="">Todas las vendedoras</option></select>
           <select id="fEstado">
-            <option value="">Todos los estados</option>
+            <option value="">Estado: todos</option>
             <option value="pendiente">Pendientes</option>
             <option value="completada">Completadas</option>
           </select>
@@ -133,6 +146,7 @@
           <div class="card" id="consultaProducto"></div>
           <div id="consultaDatos" style="margin-top:14px;"></div>
           <div id="consultaNota" class="hint" aria-live="polite" style="margin:-10px 0 14px;"></div>
+          <div id="consultaAgregar"></div>
           <div id="consultaPedir"></div>
         </div>
       </section>
@@ -157,6 +171,7 @@
           <div id="medirPedidos"></div>
           <div id="medirPrevio" class="medir-previo"></div>
 
+          <div id="medirFotosSeccion">
           <h3 class="section">Fotos</h3>
           <div class="actions-row" style="margin-top:0;">
             <button class="btn" id="btnTomarFoto">Tomar foto</button>
@@ -165,6 +180,7 @@
           <input type="file" id="medirCamara" accept="image/*" capture="environment" hidden>
           <input type="file" id="medirArchivo" accept="image/*" multiple hidden>
           <div id="medirFotos" class="medir-fotos"></div>
+          </div>
 
           <div id="medirCampos"></div>
           <div id="medirError" class="medir-error" role="alert"></div>
@@ -226,13 +242,28 @@
         <div id="emptyRejectedUsers" class="empty" style="display:none;">No hay usuarios rechazados.</div>
       </section>
     </main>
+    </div>
+   </div>
   </div>
 </div>
+<!-- Menú del celular: js/menu.js trae aquí las pestañas y los botones de la cuenta -->
+<dialog id="menu" class="menu" aria-label="Menú">
+  <div class="menu-deslizador">
+    <div id="menuHoja" class="menu-hoja panel">
+      <div class="menu-arriba">
+        <div id="menuCuenta" class="menu-cuenta"></div>
+        <button class="modal-close" aria-label="Cerrar menú" autofocus>&times;</button>
+      </div>
+      <div id="menuPestanas"></div>
+      <div id="menuAcciones" class="menu-acciones"></div>
+    </div>
+  </div>
+</dialog>
+
 <div id="toast" class="toast"></div>
 
 <!-- Instalar como app (se muestra solo cuando el navegador lo permite) -->
 <button id="btnVersion" class="version-btn" hidden>Hay una versión nueva. Toca para actualizar</button>
-<button id="btnInstalar" class="install-btn" hidden>Instalar app</button>
 <div id="iosInstall" class="install-tip" hidden>
   <span>Para instalar en iPhone: toca <b>Compartir</b> y luego <b>Agregar a inicio</b>.</span>
   <button id="iosInstallCerrar" class="install-tip-close" aria-label="Cerrar">&times;</button>
@@ -301,6 +332,7 @@
 <script src="js/medir-familias.js"></script>
 <script src="js/medir.js"></script>
 <script src="js/medidas.js"></script>
+<script src="js/menu.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

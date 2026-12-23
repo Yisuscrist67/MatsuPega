@@ -1,5 +1,6 @@
 /* Pestaña Medir: foto directa a Drive + medidas del producto y del bulto (admin y encargado) */
-const ROLES_MEDIR = ['admin', 'encargado'];
+const ROLES_MEDIR = ['admin', 'encargado', 'encargado_area'];
+const ROLES_FOTOS_MEDIR = ['admin', 'encargado']; // el encargado de área solo anota medidas
 function puedeMedir(){ return !!session && ROLES_MEDIR.includes(session.role); }
 
 let medirCatalogo = null;   // [{codigo, ref, desc, familia, subfamilia, b11, b3, texto}]
@@ -25,6 +26,7 @@ function medirEl(id){ return document.getElementById(id); }
 
 /* ---------- Abrir la pestaña y cargar los códigos ---------- */
 async function initMedir(){
+  medirEl('medirFotosSeccion').style.display = ROLES_FOTOS_MEDIR.includes(session.role) ? 'block' : 'none';
   medirEl('medirEnvio').style.display = session.role === 'admin' && MEDIDAS_WEBAPP_URL ? 'block' : 'none';
   if(await cargarCatalogoMedir(medirEl('medirMsg'), initMedir)) renderMedirResultados();
 }
@@ -269,10 +271,11 @@ async function guardarMedidas(){
     }
     showToast(r.lonas && r.lonas.sinFila ? `Guardado, pero ${codigo} no está en la planilla de lonas.` : 'Medidas guardadas: ' + codigo, !!(r.lonas && r.lonas.sinFila));
     cerrarFormMedir();
+    consultaFecha = 0; // la próxima vez que se abra Medidas, se bajan de nuevo
     // Va aparte: si falla, las medidas igual quedaron guardadas
     completarPedidosDeMedida(codigo)
       .then(n=>{ if(n) showToast(`Medidas guardadas y ${n === 1 ? 'solicitud lista' : n + ' solicitudes listas'}: ${codigo}`); })
-      .catch(e=>{ console.error(e); showToast('Las medidas se guardaron, pero marca la solicitud como lista en el Tablero.', true); });
+      .catch(e=>{ console.error(e); showToast('Las medidas se guardaron, pero la solicitud no se pudo cerrar. Avísale a bodega.', true); });
   }catch(e){ console.error(e); err.textContent = 'No se guardó: ' + e.message; }
   btn.disabled = false; btn.textContent = 'Guardar medidas';
 }
