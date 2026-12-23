@@ -70,8 +70,10 @@ Cómo activarlo y cómo pasarlo a la planilla real: `apps-script/LEEME-medidas.m
 - **Horario de bodega:** a partir de las 13:00 (y antes de las 08:00, y todo el fin de semana) a quien
   pide una foto le sale un aviso de que puede tardar. Se cambia arriba de `js/avisos.js`
   (`BODEGA_ABRE`, `BODEGA_CIERRA`, `AVISO_FIN_DE_SEMANA`).
-- **Notificaciones:** el admin y el encargado de bodega ven el botón **Activar avisos** arriba a la derecha.
-  Después, cada solicitud nueva genera una notificación con el nombre de quien pidió y su prioridad.
+- **Versión nueva:** si la app quedó abierta y se publicó un cambio, arriba aparece un botón para actualizar.
+- **Solicitud lista:** a quien pidió le sale un aviso y un número en **Mis solicitudes** (con la app abierta).
+- **Notificaciones:** todos los perfiles ven el botón **Activar avisos** arriba a la derecha.
+  Al admin y al encargado de bodega, cada solicitud nueva les genera una notificación con el nombre de quien pidió y su prioridad.
   Solo llegan mientras la app está abierta (aunque esté minimizada); con la app cerrada no llegan.
 
 La página se puede instalar en el teléfono o el PC y se abre como una app, sin barra del navegador.

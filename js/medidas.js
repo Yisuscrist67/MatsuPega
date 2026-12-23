@@ -1,11 +1,55 @@
 /* Pestaña Medidas: quien pide fotos busca un código, ve sus medidas y, si faltan, pide que lo midan */
-let consultaActual = null; // producto elegido
+let consultaActual = null;    // producto elegido
+let consultaMedidas = null;   // { codigo: [[dato, valor, unidad, orden]] } de todos los productos
+let consultaFecha = 0;        // cuándo se bajaron
+let consultaBajando = null;
+const CONSULTA_COPIA = 'consulta_medidas';   // copia en el teléfono, para mostrarlas al instante
+const CONSULTA_VIGENCIA_MS = 5 * 60 * 1000;
 
 function textoTipo(r){ return r.tipo === 'medida' ? 'Medida' : 'Foto'; }
 
+/* ---------- Tener todas las medidas a mano ---------- */
+function usarConsulta({ productos, medidas }){ medirCatalogo = armarCatalogo(productos); consultaMedidas = medidas; }
+
+// Usa la copia del teléfono si la hay y baja la última en segundo plano
+function prepararConsulta(){
+  if(!consultaMedidas){
+    try{ const copia = JSON.parse(localStorage.getItem(CONSULTA_COPIA)); if(copia) usarConsulta(copia); }catch(e){ console.warn(e); }
+  }
+  if(!consultaBajando && Date.now() - consultaFecha > CONSULTA_VIGENCIA_MS){
+    const quien = session.uid;
+    consultaBajando = medirAccion('consulta').then(({ productos, medidas })=>{
+      if(!session || session.uid !== quien) return; // cerró la sesión mientras bajaba
+      usarConsulta({ productos, medidas });
+      consultaFecha = Date.now();
+      try{ localStorage.setItem(CONSULTA_COPIA, JSON.stringify({ productos, medidas })); }catch(e){ console.warn('Sin espacio para la copia:', e); }
+    }).finally(()=>{ consultaBajando = null; });
+  }
+  return consultaBajando || Promise.resolve();
+}
+
+// Al salir de la cuenta no queda nada guardado en el teléfono
+function olvidarMedidas(){
+  medirCatalogo = null; consultaMedidas = null; consultaFecha = 0; consultaActual = null; consultaBajando = null;
+  try{ localStorage.removeItem(CONSULTA_COPIA); }catch(e){}
+  document.getElementById('consultaBuscar').value = '';
+  document.getElementById('consultaResultados').innerHTML = '';
+  volverAConsultar();
+}
+
 async function initMedidas(){
   const msg = document.getElementById('consultaMsg');
-  if(await cargarCatalogoMedir(msg, initMedidas)) renderConsultaResultados();
+  const listo = ()=>{ msg.textContent = medirCatalogo.length + ' productos. Busca por código o por nombre.'; renderConsultaResultados(); };
+  const bajada = prepararConsulta();
+  if(consultaMedidas) listo(); else msg.textContent = 'Cargando las medidas...';
+  try{ await (consultaMedidas ? bajada.catch(e=> console.warn(e)) : bajada); }
+  catch(e){
+    console.error(e);
+    msg.innerHTML = 'No se pudieron cargar las medidas: ' + escapeHtml(e.message) + ' <button class="btn secondary small" data-reintentar>Reintentar</button>';
+    msg.querySelector('[data-reintentar]').addEventListener('click', initMedidas);
+    return;
+  }
+  if(consultaMedidas) listo();
 }
 
 function renderConsultaResultados(){
@@ -13,10 +57,10 @@ function renderConsultaResultados(){
 }
 
 // "17.3 x 63 x 14" y "171x63x14" se muestran igual: 171 x 63 x 14 cm
-function textoMedida(d){
-  const v = String(d.valor).trim();
+function textoMedida(valor, unidad){
+  const v = String(valor).trim();
   if(!/^[\d.,\sx]+$/i.test(v)) return v; // "no", o algo escrito a mano en la planilla
-  return v.replace(/\./g, ',').split(/\s*x\s*/i).join(' x ') + (d.unidad ? ' ' + d.unidad : '');
+  return v.replace(/\./g, ',').split(/\s*x\s*/i).join(' x ') + (unidad ? ' ' + unidad : '');
 }
 
 async function verMedidas(codigo){
@@ -28,22 +72,36 @@ async function verMedidas(codigo){
   document.getElementById('consultaProducto').innerHTML = `<div class="producto">${escapeHtml(p.codigo)}</div>
     <div class="meta">${escapeHtml(p.desc)}</div>
     <div class="meta">${escapeHtml([p.familia, p.subfamilia].filter(v=>v && v !== '-').join(' / '))}</div>`;
-  const el = document.getElementById('consultaDatos');
-  document.getElementById('consultaPedir').innerHTML = '';
-  el.innerHTML = '<div class="hint">Buscando las medidas...</div>';
+  const nota = document.getElementById('consultaNota');
+  const guardadas = consultaMedidas ? consultaMedidas[codigo] || [] : null;
+  if(guardadas){ pintarMedidas(guardadas); renderPedirMedida(guardadas.length > 0); }
+  else {
+    document.getElementById('consultaDatos').innerHTML = '<div class="hint">Buscando las medidas...</div>';
+    document.getElementById('consultaPedir').innerHTML = '';
+  }
+  nota.textContent = guardadas ? 'Comprobando que sea lo último...' : '';
+  // Lo guardado se muestra al instante; por si alguien lo cambió recién, se revisa en la planilla
   try{
     const { datos } = await medirAccion('consultar', { codigo });
+    if(consultaMedidas) consultaMedidas[codigo] = datos;
     if(consultaActual !== p) return; // ya eligió otro
-    el.innerHTML = datos.length
-      ? `<dl class="consulta-lista">${datos.map(d=>`<dt>${escapeHtml(d.dato)}${d.orden ? `<span>${escapeHtml(d.orden)}</span>` : ''}</dt><dd>${escapeHtml(textoMedida(d))}</dd>`).join('')}</dl>`
-      : '<div class="empty">Este producto todavía no tiene medidas.</div>';
-    renderPedirMedida(datos.length > 0);
+    const cambio = !guardadas || JSON.stringify(datos) !== JSON.stringify(guardadas);
+    if(cambio) pintarMedidas(datos);
+    if(!guardadas) renderPedirMedida(datos.length > 0);
+    nota.textContent = !guardadas ? '' : cambio ? 'Se actualizó recién.' : 'Al día.';
   }catch(e){
     console.error(e);
     if(consultaActual !== p) return;
-    el.innerHTML = '<div class="hint">No se pudieron leer las medidas. <button class="btn secondary small" id="consultaReintentar">Reintentar</button></div>';
+    if(guardadas){ nota.textContent = 'No se pudo comprobar si hubo cambios.'; return; }
+    document.getElementById('consultaDatos').innerHTML = '<div class="hint">No se pudieron leer las medidas. <button class="btn secondary small" id="consultaReintentar">Reintentar</button></div>';
     document.getElementById('consultaReintentar').addEventListener('click', ()=> verMedidas(codigo));
   }
+}
+
+function pintarMedidas(datos){
+  document.getElementById('consultaDatos').innerHTML = datos.length
+    ? `<dl class="consulta-lista">${datos.map(([dato, valor, unidad, orden])=>`<dt>${escapeHtml(dato)}${orden ? `<span>${escapeHtml(orden)}</span>` : ''}</dt><dd>${escapeHtml(textoMedida(valor, unidad))}</dd>`).join('')}</dl>`
+    : '<div class="empty">Este producto todavía no tiene medidas.</div>';
 }
 
 function pedidoPendiente(codigo){
@@ -103,6 +161,13 @@ async function completarPedidosDeMedida(codigo){
   const pedidos = data.requests.filter(r=> r.tipo === 'medida' && r.estado === 'pendiente' && normProd(r.producto || '') === normProd(codigo));
   await Promise.all(pedidos.map(r=> db.collection('requests').doc(r.id).update(cambios)));
   return pedidos.length;
+}
+
+// En Medir: qué pidió la vendedora de este producto
+function renderPedidosEnMedir(codigo){
+  const pedidos = data.requests.filter(r=> r.tipo === 'medida' && r.estado === 'pendiente' && normProd(r.producto || '') === normProd(codigo));
+  document.getElementById('medirPedidos').innerHTML = pedidos.map(r=>
+    `<div class="warning"><b>${escapeHtml(r.vendedora || 'Alguien')} pidió esta medida</b> (${padNum(r.numero)})${r.detalle ? `: ${escapeHtml(r.detalle)}` : ''}</div>`).join('');
 }
 
 document.getElementById('consultaBuscar').addEventListener('input', renderConsultaResultados);

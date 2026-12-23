@@ -13,14 +13,17 @@ function startApp(){
   if(session.role === 'admin') startUsersListener();
   prepararAvisos();
   refreshAll();
+  // Los códigos y las medidas se van bajando desde ya, para que Medir y Medidas abran al instante
+  medirCatalogo = null; consultaMedidas = null; consultaFecha = 0;
+  if(esSolicitante(session.role)) initMedidas(); else initMedir();
 }
 
 function buildTabs(){
   const tabs = document.getElementById('tabs');
   if(esSolicitante(session.role)){
-    tabs.innerHTML = `<button id="tabNew" class="active">Nueva solicitud</button><button id="tabMine">Mis solicitudes</button><button id="tabMedidas">Medidas</button><button id="tabGaleria">Galería</button><button id="tabDrive">Fotos Drive</button>`;
+    tabs.innerHTML = `<button id="tabNew" class="active">Nueva solicitud</button><button id="tabMine">Mis solicitudes <span id="listasCount" class="badge-count" style="display:none">0</span></button><button id="tabMedidas">Medidas</button><button id="tabGaleria">Galería</button><button id="tabDrive">Fotos Drive</button>`;
     document.getElementById('tabNew').addEventListener('click', ()=>setTab('new'));
-    document.getElementById('tabMine').addEventListener('click', ()=>{ setTab('mine'); renderMine(); });
+    document.getElementById('tabMine').addEventListener('click', ()=>{ setTab('mine'); renderMine(); contarListas(); });
     document.getElementById('tabGaleria').addEventListener('click', ()=>{ setTab('galeria'); renderGaleria(); });
     document.getElementById('tabDrive').addEventListener('click', ()=>{ setTab('drive'); initDrive(); });
     document.getElementById('tabMedidas').addEventListener('click', ()=>{ setTab('medidas'); initMedidas(); });
@@ -67,6 +70,7 @@ function refreshAll(){
   if(document.getElementById('viewGaleria').style.display !== 'none') renderGaleria();
   if(esSolicitante(session.role)){
     if(document.getElementById('viewMine').style.display !== 'none') renderMine();
+    contarListas();
   } else {
     if(document.getElementById('viewBoard').style.display !== 'none') renderList();
     if(session.role === 'admin' && document.getElementById('viewProductos').style.display !== 'none') renderProductos();
@@ -98,6 +102,31 @@ if('serviceWorker' in navigator){
     });
   }
 }
+
+/* ---------- Aviso de versión nueva ----------
+   Compara la versión publicada en sw.js con la que había al abrir la página */
+(function avisarVersion(){
+  let alAbrir = null, ultima = 0;
+  const publicada = async ()=>{
+    const res = await fetch('sw.js', { cache: 'no-store' });
+    const m = res.ok && (await res.text()).match(/VERSION = '([^']+)'/);
+    return m ? m[1] : null;
+  };
+  const revisar = async ()=>{
+    if(Date.now() - ultima < 60 * 1000) return;
+    ultima = Date.now();
+    try{
+      const v = await publicada();
+      if(!v) return;
+      if(!alAbrir) alAbrir = v;
+      else if(v !== alAbrir) document.getElementById('btnVersion').hidden = false;
+    }catch(e){ /* sin internet: se revisa después */ }
+  };
+  document.getElementById('btnVersion').addEventListener('click', ()=> location.reload());
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) revisar(); });
+  setInterval(revisar, 10 * 60 * 1000);
+  revisar();
+})();
 
 (function instalarApp(){
   const yaInstalada = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;

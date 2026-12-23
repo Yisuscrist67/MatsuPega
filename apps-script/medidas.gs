@@ -8,6 +8,7 @@
  *  - catalogo:     entrega los códigos de la planilla de la empresa (solo lectura)
  *  - ficha:        medidas que ya tiene un producto en la empresa y en tu registro
  *  - consultar:    las medidas de un producto, para cualquier perfil (solo lectura)
+ *  - consulta:     las medidas de todos los productos, para que la página las tenga a mano
  *  - subirFoto:    guarda la foto en Drive: Fotos productos/<Familia>/<Subfamilia>/<Código>/
  *  - guardar:      anota las medidas en TU hoja de registro. Si es lona (SRU) o tapa (HTTC),
  *                  además llena su fila en tu planilla "Medidas Lonas,Plegables"
@@ -17,7 +18,7 @@
  */
 
 /* ---------- CONFIGURACIÓN ---------- */
-const VERSION_SCRIPT = 4; // la página la revisa antes de mandar los campos nuevos
+const VERSION_SCRIPT = 5; // la página la revisa antes de mandar los campos nuevos
 
 // Planilla de la empresa "Informacion de productos". De aquí salen los códigos.
 const PLANILLA_EMPRESA_ID = '1pjrS2Tulnw9mUhNcFKSyX0yrU6XEVwx0X3JEEshx3QQ';
@@ -93,6 +94,7 @@ function doPost(e) {
     const acciones = {
       catalogo:    { roles: ROLES_CONSULTA, fn: catalogo },
       consultar:   { roles: ROLES_CONSULTA, fn: consultar },
+      consulta:    { roles: ROLES_CONSULTA, fn: consulta },
       ficha:       { roles: ROLES_BODEGA, fn: ficha },
       subirFoto:   { roles: ROLES_BODEGA, fn: subirFoto },
       guardar:     { roles: ROLES_BODEGA, fn: guardar },
@@ -167,8 +169,14 @@ function leerCatalogo() {
   return { productos: productos, fechaStock: fechaStock };
 }
 
+function catalogoGuardado() {
+  let cat = leerCache('catalogo');
+  if (!cat) { cat = leerCatalogo(); guardarCache('catalogo', cat); }
+  return cat;
+}
+
 function catalogo(body, usuario) {
-  const cat = leerCatalogo();
+  const cat = catalogoGuardado();
   const verStock = ROLES_BODEGA.indexOf(usuario.rol) !== -1; // el stock no se muestra a quienes piden
   return {
     version: VERSION_SCRIPT,
@@ -185,7 +193,7 @@ function buscarProducto(codigo) {
   const llave = 'p_' + Utilities.base64EncodeWebSafe(clave).slice(0, 200);
   const guardado = cache.get(llave);
   if (guardado) return JSON.parse(guardado);
-  const p = leerCatalogo().productos.filter(x => norm(x.codigo) === clave)[0];
+  const p = catalogoGuardado().productos.filter(x => norm(x.codigo) === clave)[0];
   if (!p) throw new Error('el código no existe en la planilla de la empresa');
   cache.put(llave, JSON.stringify(p), 3600);
   return p;
@@ -295,6 +303,7 @@ function guardar(body, usuario) {
     agregarFilas('Registro', COLS_REGISTRO, [
       [ahora(), p.codigo, p.ref, p.desc, p.familia, p.subfamilia].concat(datos, [usuario.nombre, estado, '', '', ''], interna, [accesorio], extras)
     ]);
+    borrarCache('consulta');
     return { lonas: lonas };
   });
 }
@@ -318,7 +327,7 @@ function valoresLonas(interna, prod, pesoProd, bulto, pesoBulto, unidades) {
   return v;
 }
 
-function ubicarLona(p, tipo) {
+function leerHojaLonas(tipo) {
   const conf = LONAS[tipo];
   const hoja = SpreadsheetApp.openById(LONAS_ID).getSheetByName(conf.pestana);
   if (!hoja) throw new Error('no encuentro la pestaña "' + conf.pestana + '" en la planilla de lonas');
@@ -329,13 +338,19 @@ function ubicarLona(p, tipo) {
     col[k] = titulos.indexOf(norm(conf[k]));
     if (col[k] < 0) throw new Error('la planilla de lonas ya no tiene la columna "' + conf[k] + '"');
   });
+  return { hoja: hoja, col: col, filas: filas };
+}
+
+function ubicarLona(p, tipo, leida) {
+  const h = leida || leerHojaLonas(tipo);
+  const filas = h.filas;
   // Las filas "REVISAR" son dudas anotadas al final: no se tocan
   const buscar = c => filas.map((f, n) => n).filter(n => n > 0 && norm(filas[n][0]) === norm(c) && norm(filas[n][1]).indexOf('revisar') !== 0);
   let n = buscar(p.codigo);
   if (!n.length) n = buscar(p.ref);
   if (!n.length) return null;
   if (n.length > 1) throw new Error('el código está repetido en la planilla de lonas');
-  return { hoja: hoja, pestana: conf.pestana, fila: n[0], col: col, valores: filas[n[0]] };
+  return { hoja: h.hoja, pestana: LONAS[tipo].pestana, fila: n[0], col: h.col, valores: filas[n[0]] };
 }
 
 // Llena lo vacío. Si ya hay otro dato no escribe nada y lo devuelve, para que el admin decida.
@@ -495,6 +510,7 @@ function enviar(body, usuario) {
       if (historial.length) agregarFilas('Historial', COLS_HISTORIAL, historial);
     }
     actualizarEstados(pendientes, usuario);
+    borrarCache('consulta');
     return { escritos: historial.length, omitidos: omitidos };
   });
 }
@@ -519,6 +535,7 @@ function descartar(body) {
     const p = pendientes.productos.filter(x => norm(x.codigo) === norm(body.codigo))[0];
     if (!p) throw new Error('ese producto no tiene medidas pendientes');
     p.filas.forEach(f => pendientes.hoja.getRange(f, pendientes.indice['Estado'] + 1).setValue(ESTADO.DESCARTADO));
+    borrarCache('consulta');
     return {};
   });
 }
@@ -549,16 +566,22 @@ function ficha(body) {
   };
 }
 
+// Lo que hay que leer para saber las medidas. Se lee una vez y sirve para uno o para todos los productos
+function leerFuentes() {
+  const medido = {};
+  leerPendientes(true).productos.forEach(x => { medido[norm(x.codigo)] = x.valores; });
+  return { indice: abrirPlanilla(PLANILLA_EMPRESA_ID), medido: medido, lonas: {} };
+}
+
 // Medidas de un producto para quien vende. Manda la planilla de lonas, después la de la empresa
-// y, si no está en ninguna, lo último medido en bodega
-function consultar(body) {
-  const p = buscarProducto(body.codigo);
+// y, si no está en ninguna, lo último medido en bodega. Cada dato es [nombre, valor, unidad, orden]
+function armarMedidas(p, f) {
   const tipo = tipoLona(p);
-  const l = tipo && ubicarLona(p, tipo);
+  if (tipo && !f.lonas[tipo]) f.lonas[tipo] = leerHojaLonas(tipo);
+  const l = tipo && ubicarLona(p, tipo, f.lonas[tipo]);
   const deLonas = k => l && l.col[k] !== undefined && !esVacio(l.valores[l.col[k]]) ? l.valores[l.col[k]] : '';
-  const lugares = ubicar(abrirPlanilla(PLANILLA_EMPRESA_ID), p);
-  const mio = leerPendientes(true).productos.filter(x => norm(x.codigo) === norm(p.codigo))[0];
-  const medido = mio ? mio.valores : {};
+  const lugares = ubicar(f.indice, p);
+  const medido = f.medido[norm(p.codigo)] || {};
   const buscar = campo => {
     if (lugares.length === 1) {
       const col = lugares[0].pestana.columnas[campo];
@@ -568,7 +591,7 @@ function consultar(body) {
     return medido[campo] === undefined ? '' : medido[campo];
   };
   const datos = [];
-  const agregar = (dato, valor, unidad, orden) => { if (valor !== '') datos.push({ dato: dato, valor: String(valor), unidad: unidad, orden: orden || '' }); };
+  const agregar = (dato, valor, unidad, orden) => { if (valor !== '') datos.push([dato, String(valor), unidad, orden || '']); };
   if (tipo) {
     agregar(tipo === 'HTTC' ? 'Tapa desplegada' : 'Lona extendida', deLonas('interna') || medido.interna || '', 'cm', 'Ancho x Largo');
     agregar('Accesorio', deLonas('accesorio'), 'cm');
@@ -580,8 +603,60 @@ function consultar(body) {
   agregar('Bulto', buscar('medidaBulto'), 'cm');
   agregar('Peso del bulto', buscar('pesoBulto'), 'kg');
   ['unidadesBulto', 'unidadesPaquete', 'paquetesBulto'].forEach(c => agregar(CAMPOS[c].nombre, buscar(c), ''));
-  return { datos: datos };
+  return datos;
 }
+
+// Un producto, siempre leído de las planillas en el momento
+function consultar(body) { return { datos: armarMedidas(buscarProducto(body.codigo), leerFuentes()) }; }
+
+// Todos los productos de una vez: la página los guarda en el teléfono y los muestra al instante
+function consulta() {
+  const guardada = leerCache('consulta');
+  if (guardada) return guardada;
+  const f = leerFuentes();
+  const medidas = {};
+  const productos = catalogoGuardado().productos;
+  productos.forEach(p => {
+    try { const d = armarMedidas(p, f); if (d.length) medidas[p.codigo] = d; }
+    catch (err) { /* código repetido en la planilla de lonas: al abrir el producto se muestra el error */ }
+  });
+  const r = { version: VERSION_SCRIPT, productos: productos.map(p => [p.codigo, p.ref, p.desc, p.familia, p.subfamilia]), medidas: medidas };
+  guardarCache('consulta', r);
+  return r;
+}
+
+/* ---------- CACHÉ: evita abrir las planillas en cada pedido ---------- */
+const CACHE_SEGUNDOS = 600;
+const CACHE_TROZO = 90000; // Google acepta hasta 100 KB por dato, así que se guarda comprimido y en trozos
+
+function guardarCache(nombre, objeto) {
+  try {
+    const texto = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(objeto))).getBytes());
+    const trozos = {};
+    const n = Math.ceil(texto.length / CACHE_TROZO);
+    const id = String(Date.now()); // para no mezclar trozos de dos copias distintas
+    for (let t = 0; t < n; t++) trozos[nombre + '_' + id + '_' + t] = texto.slice(t * CACHE_TROZO, (t + 1) * CACHE_TROZO);
+    const cache = CacheService.getScriptCache();
+    cache.putAll(trozos, CACHE_SEGUNDOS);
+    cache.put(nombre, id + '|' + n, CACHE_SEGUNDOS);
+  } catch (err) { console.warn('No se pudo guardar la caché: ' + err); }
+}
+
+function leerCache(nombre) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const indice = cache.get(nombre);
+    if (!indice) return null;
+    const [id, n] = indice.split('|');
+    const llaves = Array.from({ length: Number(n) }, (_, t) => nombre + '_' + id + '_' + t);
+    const trozos = cache.getAll(llaves);
+    if (llaves.some(k => !trozos[k])) return null;
+    const bytes = Utilities.base64Decode(llaves.map(k => trozos[k]).join(''));
+    return JSON.parse(Utilities.ungzip(Utilities.newBlob(bytes, 'application/x-gzip')).getDataAsString());
+  } catch (err) { console.warn('No se pudo leer la caché: ' + err); return null; }
+}
+
+function borrarCache(nombre) { CacheService.getScriptCache().remove(nombre); }
 
 /* ---------- AYUDAS ---------- */
 function ahora() { return Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd HH:mm'); }

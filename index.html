@@ -132,6 +132,7 @@
           <button class="back-link" id="consultaVolver" style="margin:0 0 10px;">Buscar otro producto</button>
           <div class="card" id="consultaProducto"></div>
           <div id="consultaDatos" style="margin-top:14px;"></div>
+          <div id="consultaNota" class="hint" aria-live="polite" style="margin:-10px 0 14px;"></div>
           <div id="consultaPedir"></div>
         </div>
       </section>
@@ -153,6 +154,7 @@
         <div id="medirForm" style="display:none;">
           <button class="back-link" id="medirVolver" style="margin:0 0 10px;">Elegir otro producto</button>
           <div class="card" id="medirFicha"></div>
+          <div id="medirPedidos"></div>
           <div id="medirPrevio" class="medir-previo"></div>
 
           <h3 class="section">Fotos</h3>
@@ -229,6 +231,7 @@
 <div id="toast" class="toast"></div>
 
 <!-- Instalar como app (se muestra solo cuando el navegador lo permite) -->
+<button id="btnVersion" class="version-btn" hidden>Hay una versión nueva. Toca para actualizar</button>
 <button id="btnInstalar" class="install-btn" hidden>Instalar app</button>
 <div id="iosInstall" class="install-tip" hidden>
   <span>Para instalar en iPhone: toca <b>Compartir</b> y luego <b>Agregar a inicio</b>.</span>
