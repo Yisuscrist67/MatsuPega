@@ -26,12 +26,16 @@ function medirEl(id){ return document.getElementById(id); }
 /* ---------- Abrir la pestaña y cargar los códigos ---------- */
 async function initMedir(){
   medirEl('medirEnvio').style.display = session.role === 'admin' && MEDIDAS_WEBAPP_URL ? 'block' : 'none';
-  if(medirCatalogo || medirCargando) return;
-  const msg = medirEl('medirMsg');
+  if(await cargarCatalogoMedir(medirEl('medirMsg'), initMedir)) renderMedirResultados();
+}
+
+// Los códigos de la empresa los usan Medir y Medidas. Devuelve true si están listos
+async function cargarCatalogoMedir(msg, reintentar){
+  if(medirCatalogo){ msg.textContent = medirCatalogo.length + ' productos en la planilla de la empresa.'; return true; }
+  if(medirCargando) return false;
   if(!MEDIDAS_WEBAPP_URL){
     msg.textContent = 'Falta activar esta pestaña: sigue los pasos de apps-script/LEEME-medidas.md.';
-    medirEl('medirBuscar').disabled = true;
-    return;
+    return false;
   }
   medirCargando = true;
   msg.textContent = 'Cargando los códigos de la empresa...';
@@ -44,13 +48,13 @@ async function initMedir(){
       texto: sinTildes([codigo, ref, desc, familia, subfamilia].join(' '))
     }));
     msg.textContent = medirCatalogo.length + ' productos en la planilla de la empresa.';
-    renderMedirResultados();
   }catch(e){
     console.error(e);
-    msg.innerHTML = 'No se pudieron cargar los códigos: ' + escapeHtml(e.message) + ' <button class="btn secondary small" id="medirReintentar">Reintentar</button>';
-    medirEl('medirReintentar').addEventListener('click', initMedir);
+    msg.innerHTML = 'No se pudieron cargar los códigos: ' + escapeHtml(e.message) + ' <button class="btn secondary small" data-reintentar>Reintentar</button>';
+    msg.querySelector('[data-reintentar]').addEventListener('click', reintentar);
   }
   medirCargando = false;
+  return !!medirCatalogo;
 }
 
 function sinTildes(s){ return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
@@ -64,16 +68,16 @@ function buscarEnCatalogo(texto){
     .map(p=>[puntaje(p), p]).sort((a,b)=> a[0]-b[0]).map(x=>x[1]);
 }
 
-function renderMedirResultados(){
-  const el = medirEl('medirResultados');
-  const texto = medirEl('medirBuscar').value;
+function renderMedirResultados(){ pintarResultados(medirEl('medirResultados'), medirEl('medirBuscar').value, elegirProductoMedir); }
+
+function pintarResultados(el, texto, alElegir){
   if(!texto.trim() || !medirCatalogo){ el.innerHTML = ''; return; }
   const items = buscarEnCatalogo(texto);
   if(!items.length){ el.innerHTML = '<div class="hint" style="margin-top:0;">Ningún producto coincide.</div>'; return; }
   el.innerHTML = items.slice(0, MEDIR_MAX_RESULTADOS).map(p=>`<button class="medir-item" data-codigo="${escapeHtml(p.codigo)}">
       <b>${escapeHtml(p.codigo)}</b><span>${escapeHtml(p.desc)}</span></button>`).join('')
     + (items.length > MEDIR_MAX_RESULTADOS ? `<div class="hint" style="margin:6px 0 0;">Hay ${items.length - MEDIR_MAX_RESULTADOS} más. Escribe algo más para acotar.</div>` : '');
-  el.querySelectorAll('.medir-item').forEach(b=> b.addEventListener('click', ()=> elegirProductoMedir(b.dataset.codigo)));
+  el.querySelectorAll('.medir-item').forEach(b=> b.addEventListener('click', ()=> alElegir(b.dataset.codigo)));
 }
 
 // Las lonas (SRU) y tapas (HTTC) tienen dos medidas: la caja y el producto extendido.
@@ -260,6 +264,10 @@ async function guardarMedidas(){
     }
     showToast(r.lonas && r.lonas.sinFila ? `Guardado, pero ${codigo} no está en la planilla de lonas.` : 'Medidas guardadas: ' + codigo, !!(r.lonas && r.lonas.sinFila));
     cerrarFormMedir();
+    // Va aparte: si falla, las medidas igual quedaron guardadas
+    completarPedidosDeMedida(codigo)
+      .then(n=>{ if(n) showToast(`Medidas guardadas y ${n === 1 ? 'solicitud lista' : n + ' solicitudes listas'}: ${codigo}`); })
+      .catch(e=>{ console.error(e); showToast('Las medidas se guardaron, pero marca la solicitud como lista en el Tablero.', true); });
   }catch(e){ console.error(e); err.textContent = 'No se guardó: ' + e.message; }
   btn.disabled = false; btn.textContent = 'Guardar medidas';
 }

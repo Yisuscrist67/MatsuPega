@@ -7,6 +7,7 @@
  * Qué hace:
  *  - catalogo:     entrega los códigos de la planilla de la empresa (solo lectura)
  *  - ficha:        medidas que ya tiene un producto en la empresa y en tu registro
+ *  - consultar:    las medidas de un producto, para cualquier perfil (solo lectura)
  *  - subirFoto:    guarda la foto en Drive: Fotos productos/<Familia>/<Subfamilia>/<Código>/
  *  - guardar:      anota las medidas en TU hoja de registro. Si es lona (SRU) o tapa (HTTC),
  *                  además llena su fila en tu planilla "Medidas Lonas,Plegables"
@@ -16,7 +17,7 @@
  */
 
 /* ---------- CONFIGURACIÓN ---------- */
-const VERSION_SCRIPT = 3; // la página la revisa antes de mandar los campos nuevos
+const VERSION_SCRIPT = 4; // la página la revisa antes de mandar los campos nuevos
 
 // Planilla de la empresa "Informacion de productos". De aquí salen los códigos.
 const PLANILLA_EMPRESA_ID = '1pjrS2Tulnw9mUhNcFKSyX0yrU6XEVwx0X3JEEshx3QQ';
@@ -43,6 +44,7 @@ const NOMBRE_CARPETA_FOTOS = 'Fotos productos';
 const FIREBASE_API_KEY = 'AIzaSyDH40dDTcP1eAzfGin_MrU4gC9TD7A0Two';
 const FIREBASE_PROJECT_ID = 'lolaso-87abc';
 const ROLES_BODEGA = ['admin', 'encargado']; // pueden medir y subir fotos
+const ROLES_CONSULTA = ['admin', 'encargado', 'vendedora', 'encargado_area', 'dueno']; // pueden ver medidas
 const ROLES_ENVIO = ['admin'];               // pueden enviar a la planilla de la empresa
 const TAMANO_MAXIMO = 8 * 1024 * 1024;       // 8 MB por foto
 const ZONA = 'America/Santiago';
@@ -89,7 +91,8 @@ function doPost(e) {
     const body = JSON.parse(e.postData.contents);
     const usuario = verificarUsuario(body.idToken);
     const acciones = {
-      catalogo:    { roles: ROLES_BODEGA, fn: catalogo },
+      catalogo:    { roles: ROLES_CONSULTA, fn: catalogo },
+      consultar:   { roles: ROLES_CONSULTA, fn: consultar },
       ficha:       { roles: ROLES_BODEGA, fn: ficha },
       subirFoto:   { roles: ROLES_BODEGA, fn: subirFoto },
       guardar:     { roles: ROLES_BODEGA, fn: guardar },
@@ -164,12 +167,13 @@ function leerCatalogo() {
   return { productos: productos, fechaStock: fechaStock };
 }
 
-function catalogo() {
+function catalogo(body, usuario) {
   const cat = leerCatalogo();
+  const verStock = ROLES_BODEGA.indexOf(usuario.rol) !== -1; // el stock no se muestra a quienes piden
   return {
     version: VERSION_SCRIPT,
-    fechaStock: cat.fechaStock,
-    productos: cat.productos.map(p => [p.codigo, p.ref, p.desc, p.familia, p.subfamilia, p.b11, p.b3])
+    fechaStock: verStock ? cat.fechaStock : '',
+    productos: cat.productos.map(p => [p.codigo, p.ref, p.desc, p.familia, p.subfamilia].concat(verStock ? [p.b11, p.b3] : ['', '']))
   };
 }
 
@@ -358,7 +362,8 @@ function nombreDestino() { return PLANILLA_DESTINO_ID === PLANILLA_EMPRESA_ID ? 
 
 // Lee el registro y junta lo pendiente por producto (si se midió dos veces, vale lo último).
 // Lo enviado a la copia de prueba vuelve a quedar pendiente al cambiar a la planilla real.
-function leerPendientes() {
+// Con "todo" incluye también lo ya enviado; lo descartado nunca se cuenta.
+function leerPendientes(todo) {
   const hoja = hojaRegistro('Registro', COLS_REGISTRO);
   const filas = hoja.getDataRange().getValues();
   const i = {};
@@ -367,8 +372,9 @@ function leerPendientes() {
   filas.slice(1).forEach((f, n) => {
     const codigo = String(f[i['Codigo']]).trim();
     const estado = norm(f[i['Estado']]);
-    if (!codigo || [ESTADO.DESCARTADO, ESTADO.LONAS, ESTADO.LONAS_SIN_FILA].indexOf(estado) !== -1) return;
-    if (estado === ESTADO.ENVIADO && norm(f[i['Destino']]) === nombreDestino()) return;
+    if (!codigo || estado === ESTADO.DESCARTADO) return;
+    if (!todo && [ESTADO.LONAS, ESTADO.LONAS_SIN_FILA].indexOf(estado) !== -1) return;
+    if (!todo && estado === ESTADO.ENVIADO && norm(f[i['Destino']]) === nombreDestino()) return;
     const p = porCodigo[norm(codigo)] = porCodigo[norm(codigo)] || { codigo: codigo, ref: String(f[i['Referencia']]), filas: [], valores: {} };
     p.filas.push(n + 2);
     const v = c => f[i[c]];
@@ -383,6 +389,7 @@ function leerPendientes() {
     poner('paquetesBulto', v('Paquetes x bulto'));
     poner('piezas', v('Piezas'));
     poner('medidaDisco', v('Diametro') === '' ? '' : v('Diametro') + ' x ' + v('Disco alto'));
+    if (todo) poner('interna', v('Interna ancho') === '' ? '' : v('Interna ancho') + ' x ' + v('Interna largo'));
   });
   return { hoja: hoja, indice: i, productos: Object.keys(porCodigo).map(k => porCodigo[k]) };
 }
@@ -540,6 +547,40 @@ function ficha(body) {
     } : null,
     pendiente: mio ? Object.keys(mio.valores).map(c => ({ dato: CAMPOS[c].nombre, valor: String(mio.valores[c]) })) : []
   };
+}
+
+// Medidas de un producto para quien vende. Manda la planilla de lonas, después la de la empresa
+// y, si no está en ninguna, lo último medido en bodega
+function consultar(body) {
+  const p = buscarProducto(body.codigo);
+  const tipo = tipoLona(p);
+  const l = tipo && ubicarLona(p, tipo);
+  const deLonas = k => l && l.col[k] !== undefined && !esVacio(l.valores[l.col[k]]) ? l.valores[l.col[k]] : '';
+  const lugares = ubicar(abrirPlanilla(PLANILLA_EMPRESA_ID), p);
+  const mio = leerPendientes(true).productos.filter(x => norm(x.codigo) === norm(p.codigo))[0];
+  const medido = mio ? mio.valores : {};
+  const buscar = campo => {
+    if (lugares.length === 1) {
+      const col = lugares[0].pestana.columnas[campo];
+      const v = col === undefined ? '' : lugares[0].pestana.valores[lugares[0].fila][col];
+      if (!esVacio(v)) return v;
+    }
+    return medido[campo] === undefined ? '' : medido[campo];
+  };
+  const datos = [];
+  const agregar = (dato, valor, unidad, orden) => { if (valor !== '') datos.push({ dato: dato, valor: String(valor), unidad: unidad, orden: orden || '' }); };
+  if (tipo) {
+    agregar(tipo === 'HTTC' ? 'Tapa desplegada' : 'Lona extendida', deLonas('interna') || medido.interna || '', 'cm', 'Ancho x Largo');
+    agregar('Accesorio', deLonas('accesorio'), 'cm');
+  }
+  agregar(tipo ? 'Caja' : 'Producto', deLonas('caja') || buscar('medidaProducto'), 'cm');
+  agregar(tipo ? 'Peso de la caja' : 'Peso del producto', deLonas('peso') || buscar('pesoProducto'), 'kg');
+  agregar('Diámetro x alto', buscar('medidaDisco'), 'cm');
+  agregar('Piezas del set', buscar('piezas'), '');
+  agregar('Bulto', buscar('medidaBulto'), 'cm');
+  agregar('Peso del bulto', buscar('pesoBulto'), 'kg');
+  ['unidadesBulto', 'unidadesPaquete', 'paquetesBulto'].forEach(c => agregar(CAMPOS[c].nombre, buscar(c), ''));
+  return { datos: datos };
 }
 
 /* ---------- AYUDAS ---------- */

@@ -94,12 +94,13 @@ function generarReporte(){
 
     <h3 class="section">Detalle de solicitudes</h3>
     <div class="rep-table-wrap"><table class="rep-table">
-      <thead><tr><th>N°</th><th>Fecha</th><th>Vendedora</th><th>Producto</th><th>Descripción</th><th>Estado</th></tr></thead>
+      <thead><tr><th>N°</th><th>Fecha</th><th>Tipo</th><th>Vendedora</th><th>Producto</th><th>Descripción</th><th>Estado</th></tr></thead>
       <tbody>${items.map(r=>{
         const ok = r.estado === 'completada';
         return `<tr>
           <td>${padNum(r.numero)}</td>
           <td>${fechaCorta(r.fecha)}</td>
+          <td>${textoTipo(r)}</td>
           <td>${escapeHtml(r.vendedora||'')}</td>
           <td>${escapeHtml(r.producto||'')}</td>
           <td class="desc">${escapeHtml(r.detalle||'—')}</td>
@@ -118,11 +119,11 @@ function celdaCsv(v){
 
 function descargarCsv(){
   if(!reporteActual) return;
-  const filas = [['N°','Fecha','Vendedora','Producto','Descripción','Estado','Atendida por','Fecha solución']];
+  const filas = [['N°','Fecha','Tipo','Vendedora','Producto','Descripción','Estado','Atendida por','Fecha solución']];
   reporteActual.items.forEach(r=>{
     const ok = r.estado === 'completada';
     filas.push([
-      padNum(r.numero), fechaCorta(r.fecha), r.vendedora, r.producto, r.detalle,
+      padNum(r.numero), fechaCorta(r.fecha), textoTipo(r), r.vendedora, r.producto, r.detalle,
       ok ? 'Solucionada' : 'Pendiente', ok ? (r.atendidoPor||'') : '', ok ? fechaCorta(r.fechaCompletada) : ''
     ]);
   });
@@ -157,7 +158,7 @@ function imprimirReporte(){
       .ok{color:#2e6b38;font-weight:bold;} .no{color:#a5531c;font-weight:bold;}
       tr{page-break-inside:avoid;}
     </style></head><body>
-    <h1>Reporte de solicitudes de fotos</h1>
+    <h1>Reporte de solicitudes</h1>
     <div class="sub">${escapeHtml(reporteActual.titulo)} · generado el ${fechaCorta(new Date().toISOString())} por ${escapeHtml(session.nombre)}</div>
     ${contenido}
     <script>window.onload = () => window.print();<\/script>

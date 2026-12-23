@@ -25,8 +25,24 @@ function checkProductWarning(){
   }
 }
 
+// Crea la solicitud y devuelve su número, o 0 si la persona prefirió no enviarla
+async function enviarSolicitud({ tipo, producto, detalle }){
+  // Fuera del horario de bodega: avisar que puede tardar y dejar que decida
+  if(fueraDeHorario() && !(await confirmarFueraDeHorario())) return 0;
+  const numero = await siguienteNumero();
+  await db.collection('requests').add({
+    numero, tipo, vendedora: session.nombre, vendedoraUid: session.uid, producto, detalle,
+    rolSolicitante: session.role,
+    prioridad: PRIORIDAD_POR_ROL[session.role] || 'normal',
+    fecha: new Date().toISOString(),
+    estado: 'pendiente',
+    fotos: [],
+    atendidoPor: null
+  });
+  return numero;
+}
+
 async function crearSolicitud(){
-  const vendedora = session.nombre;
   const key = normProd(document.getElementById('producto').value || '');
   const detalle = document.getElementById('detalle').value.trim();
   const msg = document.getElementById('msgNew');
@@ -34,22 +50,10 @@ async function crearSolicitud(){
   if(!key || !data.productos[key]){ msg.textContent = 'Escribe y elige un producto que exista en el catálogo (empieza a escribir para ver las opciones).'; return; }
   const producto = data.productos[key].nombreOriginal;
 
-  // Fuera del horario de bodega: avisar que puede tardar y dejar que decida
-  if(fueraDeHorario() && !(await confirmarFueraDeHorario())) return;
-
   btn.disabled = true;
   try{
-    const numero = await siguienteNumero();
-    const nueva = {
-      numero, vendedora, vendedoraUid: session.uid, producto, detalle,
-      rolSolicitante: session.role,
-      prioridad: PRIORIDAD_POR_ROL[session.role] || 'normal',
-      fecha: new Date().toISOString(),
-      estado: 'pendiente',
-      fotos: [],
-      atendidoPor: null
-    };
-    await db.collection('requests').add(nueva);
+    const numero = await enviarSolicitud({ tipo: 'foto', producto, detalle });
+    if(!numero){ btn.disabled = false; return; }
     msg.textContent = `Solicitud ${padNum(numero)} enviada. El equipo la verá en el Tablero.`;
     document.getElementById('producto').value='';
     document.getElementById('detalle').value='';
@@ -79,15 +83,17 @@ function renderMine(){
     return `<div class="card ${done?'done':''}">
       <div class="row1">
         <div>
-          <div class="numero">${padNum(r.numero)}</div>
+          <div class="numero">${padNum(r.numero)}${r.tipo === 'medida' ? ' <span class="tipo-medida">Medida</span>' : ''}</div>
           <div class="producto">${escapeHtml(r.producto)}</div>
           <div class="meta">${fmtDate(r.fecha)}</div>
         </div>
         <span class="status ${done?'done':''}">${done?'Completada':'Pendiente'}</span>
       </div>
       ${done && (r.fotos||[]).length ? `<div class="thumbs">${r.fotos.map(f=>`<a href="${safeImgUrl(f)}" target="_blank" rel="noopener"><img src="${safeImgUrl(f)}" alt="Foto" loading="lazy"></a>`).join('')}</div>` : ''}
+      ${done && r.tipo === 'medida' ? `<div class="actions-row"><button class="btn secondary small btn-ver-medidas" data-codigo="${escapeHtml(r.producto)}">Ver medidas</button></div>` : ''}
     </div>`;
   }).join('');
+  el.querySelectorAll('.btn-ver-medidas').forEach(b=> b.addEventListener('click', ()=> irAMedidas(b.dataset.codigo)));
 }
 
 /* ---------- ENCARGADO / ADMIN: tablero ---------- */
@@ -138,7 +144,7 @@ function renderList(){
     return `<div class="card ${done?'done':''} prio-${prio}" data-id="${escapeHtml(r.id)}">
       <div class="row1" data-toggle="${escapeHtml(r.id)}">
         <div>
-          <div class="numero">${padNum(r.numero)}${!done && etiquetaPrioridad(prio) ? ` <span class="prio prio-${prio}">${etiquetaPrioridad(prio)}</span>` : ''}</div>
+          <div class="numero">${padNum(r.numero)}${!done && etiquetaPrioridad(prio) ? ` <span class="prio prio-${prio}">${etiquetaPrioridad(prio)}</span>` : ''}${r.tipo === 'medida' ? ' <span class="tipo-medida">Medida</span>' : ''}</div>
           <div class="producto">${escapeHtml(r.producto)}</div>
           <div class="meta">${escapeHtml(r.vendedora)}${r.rolSolicitante && r.rolSolicitante!=='vendedora' ? ' ('+escapeHtml(roleLabel(r.rolSolicitante))+')' : ''} · ${fmtDate(r.fecha)}${r.atendidoPor ? ' · atendida por '+escapeHtml(r.atendidoPor) : ''}</div>
         </div>
@@ -156,6 +162,8 @@ function renderList(){
     });
   });
   listEl.querySelectorAll('.file-input').forEach(el=> el.addEventListener('change', handleFileUpload));
+  listEl.querySelectorAll('.btn-medir').forEach(el=> el.addEventListener('click', ()=> irAMedir(el.dataset.codigo)));
+  listEl.querySelectorAll('.btn-lista').forEach(el=> el.addEventListener('click', ()=> marcarLista(el.dataset.id)));
   listEl.querySelectorAll('.btn-reabrir').forEach(el=> el.addEventListener('click', e=>{ e.stopPropagation(); reabrirSolicitud(el.dataset.id); }));
   listEl.querySelectorAll('.btn-eliminar').forEach(el=> el.addEventListener('click', e=>{ e.stopPropagation(); eliminarSolicitud(el.dataset.id); }));
 }
@@ -165,8 +173,10 @@ function renderDetail(r){
   return `<div class="detail" onclick="event.stopPropagation()">
       ${r.detalle ? `<p>${escapeHtml(r.detalle)}</p>` : ''}
       ${fotos.length ? `<div class="thumbs">${fotos.map(f=>`<a href="${safeImgUrl(f)}" target="_blank" rel="noopener"><img src="${safeImgUrl(f)}" alt="Foto" loading="lazy"></a>`).join('')}</div>` : ''}
-      <div class="upload-row"><input type="file" class="file-input" data-id="${escapeHtml(r.id)}" accept="image/*" multiple></div>
+      ${r.tipo === 'medida' ? '' : `<div class="upload-row"><input type="file" class="file-input" data-id="${escapeHtml(r.id)}" accept="image/*" multiple></div>`}
       <div class="actions-row">
+        ${r.tipo === 'medida' && r.estado !== 'completada' ? `<button class="btn small btn-medir" data-codigo="${escapeHtml(r.producto)}">Medir</button>
+        <button class="btn secondary small btn-lista" data-id="${escapeHtml(r.id)}">Marcar como lista</button>` : ''}
         ${r.estado==='completada' ? `<button class="btn secondary small btn-reabrir" data-id="${escapeHtml(r.id)}">Reabrir</button>` : ''}
         <button class="btn secondary small btn-eliminar" data-id="${escapeHtml(r.id)}">Eliminar</button>
       </div>
@@ -210,6 +220,11 @@ async function handleFileUpload(e){
   e.target.disabled = false;
 }
 
+// Para medidas que ya estaban anotadas: la solicitud se cierra sin volver a medir
+async function marcarLista(id){
+  try{ await db.collection('requests').doc(id).update({ estado: 'completada', fechaCompletada: new Date().toISOString(), atendidoPor: session.nombre }); }
+  catch(e){ showToast('No se pudo actualizar.', true); }
+}
 async function reabrirSolicitud(id){
   try{ await db.collection('requests').doc(id).update({ estado: 'pendiente' }); }
   catch(e){ showToast('No se pudo actualizar.', true); }
