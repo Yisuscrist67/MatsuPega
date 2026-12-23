@@ -43,7 +43,7 @@ function confirmarFueraDeHorario(){
 
 /* ---------- NOTIFICACIONES ----------
    Le avisan al admin y al encargado de bodega cuando alguien manda una
-   solicitud. Funcionan mientras la app esté abierta (aunque esté minimizada
+   solicitud, y a quien la pidió cuando ya está lista. Funcionan mientras la app esté abierta (aunque esté minimizada
    o en otra pestaña). Con la app cerrada no llegan. */
 const ROLES_RECIBEN_AVISOS = ['admin', 'encargado'];
 
@@ -53,13 +53,13 @@ function notificacionesDisponibles(){ return 'Notification' in window; }
 // Se llama al entrar: muestra el botón "Activar avisos" si hace falta pedir permiso
 function prepararAvisos(){
   const btn = document.getElementById('btnAvisos');
-  btn.hidden = !(recibeAvisos() && notificacionesDisponibles() && Notification.permission === 'default');
+  btn.hidden = !(session && notificacionesDisponibles() && Notification.permission === 'default');
 }
 
 document.getElementById('btnAvisos').addEventListener('click', async ()=>{
   try{
     const permiso = await Notification.requestPermission();
-    if(permiso === 'granted') showToast('Listo: te avisaré cuando llegue una solicitud nueva.');
+    if(permiso === 'granted') showToast(recibeAvisos() ? 'Listo: te avisaré cuando llegue una solicitud nueva.' : 'Listo: te avisaré cuando tu foto o medida esté lista.');
     else showToast('Los avisos quedaron bloqueados. Puedes activarlos en la configuración del navegador.', true);
   }catch(e){ console.error(e); }
   prepararAvisos();
@@ -67,6 +67,7 @@ document.getElementById('btnAvisos').addEventListener('click', async ()=>{
 
 // Recibe el cambio de la lista de solicitudes y avisa las que se acaban de crear
 function avisarSolicitudesNuevas(snap){
+  avisarListas(snap);
   if(!recibeAvisos()) return;
   snap.docChanges().forEach(cambio=>{
     if(cambio.type !== 'added') return;
@@ -75,6 +76,34 @@ function avisarSolicitudesNuevas(snap){
     if(r.vendedoraUid && r.vendedoraUid === session.uid) return;
     avisarSolicitud(cambio.doc.id, r);
   });
+}
+
+// A quien pidió: su solicitud pasó de pendiente a completada.
+// data.requests todavía tiene lo anterior, porque se actualiza después de avisar
+function avisarListas(snap){
+  snap.docChanges().forEach(cambio=>{
+    if(cambio.type !== 'modified') return;
+    const r = cambio.doc.data();
+    const antes = data.requests.find(x=> x.id === cambio.doc.id);
+    if(r.vendedoraUid !== session.uid || r.estado !== 'completada' || !antes || antes.estado === 'completada') return;
+    const titulo = r.tipo === 'medida' ? 'Tu medida está lista' : 'Tu foto está lista';
+    showToast(titulo + ': ' + (r.producto || ''));
+    notificar(titulo, { body: padNum(r.numero) + ' · ' + (r.producto || ''), tag: 'lista-' + cambio.doc.id });
+  });
+}
+
+// Número en "Mis solicitudes": las que quedaron listas desde la última vez que se abrió esa pestaña
+function contarListas(){
+  const llave = 'listas_vistas_' + session.uid;
+  const ahora = new Date().toISOString();
+  let visto = ahora;
+  try{
+    visto = localStorage.getItem(llave);
+    if(!visto || document.getElementById('viewMine').style.display !== 'none'){ localStorage.setItem(llave, ahora); visto = ahora; }
+  }catch(e){ visto = ahora; }
+  const n = data.requests.filter(r=> r.vendedoraUid === session.uid && r.estado === 'completada' && r.fechaCompletada > visto).length;
+  const badge = document.getElementById('listasCount');
+  if(badge){ badge.textContent = n; badge.style.display = n ? 'inline-block' : 'none'; }
 }
 
 function avisarSolicitud(id, r){
@@ -87,14 +116,16 @@ function avisarSolicitud(id, r){
   // Dentro de la app siempre sale el mensajito de abajo
   showToast(titulo + ': ' + (r.producto || ''));
 
-  if(!notificacionesDisponibles() || Notification.permission !== 'granted') return;
-  const opciones = {
+  notificar(titulo, {
     body: cuerpo,
-    icon: 'icons/icon-192.png',
-    badge: 'icons/icon-192.png',
     tag: 'solicitud-' + id,           // no repetir la misma solicitud
     requireInteraction: prio === 'alta'
-  };
+  });
+}
+
+function notificar(titulo, opciones){
+  if(!notificacionesDisponibles() || Notification.permission !== 'granted') return;
+  opciones = { icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', ...opciones };
   // En Android las notificaciones tienen que salir por el service worker
   if('serviceWorker' in navigator && navigator.serviceWorker.controller){
     navigator.serviceWorker.ready

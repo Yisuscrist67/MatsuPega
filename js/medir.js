@@ -43,10 +43,7 @@ async function cargarCatalogoMedir(msg, reintentar){
     const r = await medirAccion('catalogo');
     medirFechaStock = r.fechaStock || '';
     medirVersion = r.version || 0;
-    medirCatalogo = r.productos.map(([codigo, ref, desc, familia, subfamilia, b11, b3])=>({
-      codigo, ref, desc, familia, subfamilia, b11, b3,
-      texto: sinTildes([codigo, ref, desc, familia, subfamilia].join(' '))
-    }));
+    medirCatalogo = armarCatalogo(r.productos);
     msg.textContent = medirCatalogo.length + ' productos en la planilla de la empresa.';
   }catch(e){
     console.error(e);
@@ -55,6 +52,13 @@ async function cargarCatalogoMedir(msg, reintentar){
   }
   medirCargando = false;
   return !!medirCatalogo;
+}
+
+function armarCatalogo(productos){
+  return productos.map(([codigo, ref, desc, familia, subfamilia, b11, b3])=>({
+    codigo, ref, desc, familia, subfamilia, b11, b3,
+    texto: sinTildes([codigo, ref, desc, familia, subfamilia].join(' '))
+  }));
 }
 
 function sinTildes(s){ return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
@@ -123,6 +127,7 @@ async function elegirProductoMedir(codigo){
     <div class="meta">${escapeHtml([p.familia, p.subfamilia].filter(Boolean).join(' / '))}</div>
     ${stock ? `<div class="meta">Stock ${escapeHtml(stock)}${medirFechaStock ? ' (al ' + escapeHtml(medirFechaStock) + ')' : ''}</div>` : ''}`;
   renderMedirFotos();
+  renderPedidosEnMedir(codigo);
   const previo = medirEl('medirPrevio');
   previo.textContent = 'Revisando si ya tiene medidas...';
   try{

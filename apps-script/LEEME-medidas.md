@@ -36,7 +36,10 @@ const MEDIDAS_WEBAPP_URL = 'https://script.google.com/macros/s/.../exec';
 
 Hazlo **antes** de publicar la página nueva. La página anterior sigue funcionando con este script. Si la página nueva encuentra el
 script antiguo, no deja guardar los campos nuevos (piezas, paquetes, diámetro y accesorio) y lo avisa. La versión 4 agrega la
-consulta de medidas para quienes piden: sin ella, la pestaña **Medidas** no carga.
+consulta de medidas para quienes piden y la 5 la hace rápida: sin la 5, la pestaña **Medidas** no carga.
+
+El script guarda los códigos y las medidas por 10 minutos para responder rápido. Si editas una planilla a mano, la lista puede
+tardar eso en actualizarse, pero al abrir un producto siempre se revisa la planilla en el momento.
 
 ## 5. Probar
 Mide unos 10 productos, aprieta **Enviar a la planilla de la empresa** y revisa la planilla
