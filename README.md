@@ -20,7 +20,7 @@ js/avisos.js        → aviso de horario de bodega y notificaciones de solicitud
 js/medir-familias.js → qué campos pide Medir según la familia del producto
 js/medir.js         → pestaña Medir: foto a Drive, medidas y envío a la planilla (admin y encargado)
 js/dibujo.js        → dibujos de la pestaña Medidas: caja para los bultos, boceto para lonas y tapas
-js/medidas.js       → pestaña Medidas: ver las medidas de un producto y pedir que lo midan (quienes piden)
+js/medidas.js       → pestaña Medidas: ver las medidas de un producto y pedir que lo midan (todos; el admin solo ve)
 js/menu.js          → menú lateral: fijo en el computador, con botón de tres líneas en el celular
 js/app.js           → arranque de la app (se carga al final) + registro de la PWA
 manifest.webmanifest → datos para instalar como app (nombre, colores, íconos)
@@ -38,10 +38,12 @@ Los scripts se cargan en ese orden al final de `index.html`; `app.js` siempre va
 | Dueño | Pide fotos y medidas, y ve las medidas | Alta (sale arriba y en rojo en el Tablero) |
 | Encargado de área | Pide fotos y medidas, ve las medidas y también las anota en **Medir** (sin fotos) | Media (sale arriba y en amarillo) |
 | Vendedora | Pide fotos y medidas, y ve las medidas | Normal |
-| Encargado de bodega | Atiende el Tablero y sube las fotos | — |
-| Admin | Todo, incluido aprobar usuarios y asignar perfiles | — |
+| Encargado de bodega | Atiende el Tablero, sube las fotos, mide, y ve y pide medidas | Normal |
+| Admin | Todo, incluido aprobar y borrar usuarios y asignar perfiles (ve las medidas, pero no las pide) | — |
 
-El admin asigna el perfil en la pestaña **Usuarios**.
+El admin asigna el perfil en la pestaña **Usuarios**. **Borrar** elimina el perfil y corta el acceso al instante; las solicitudes
+de esa persona se conservan. Su cuenta de ingreso se elimina sola la próxima vez que intente entrar: hasta entonces su nombre de
+usuario sigue ocupado. Para liberarlo antes, bórralo en la consola de Firebase → Authentication.
 
 ## Catálogo desde la Google Sheet
 
