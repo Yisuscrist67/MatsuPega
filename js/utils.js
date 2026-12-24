@@ -75,17 +75,42 @@ const PRIORIDAD_NIVEL = { alta:2, media:1, normal:0 };
 function prioridadDe(r){ return r.prioridad || 'normal'; } // las solicitudes antiguas no la tienen
 function etiquetaPrioridad(p){ return { alta:'Prioridad alta', media:'Prioridad media', normal:'' }[p] || ''; }
 
+// Parte de la imagen que tiene algo, con un pequeño margen. Se busca en una copia chica para que sea rápido
+function recorteSinFondo(img){
+  const escala = Math.min(1, 400 / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * escala)), h = Math.max(1, Math.round(img.height * escala));
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h).data;
+  let x1 = w, y1 = h, x2 = -1, y2 = -1;
+  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+    if(px[(y * w + x) * 4 + 3] < 20) continue;
+    x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y);
+  }
+  if(x2 < 0) return { x: 0, y: 0, w: img.width, h: img.height };
+  const margen = Math.round(Math.max(x2 - x1, y2 - y1) * 0.04) + 1;
+  x1 = Math.max(0, x1 - margen); y1 = Math.max(0, y1 - margen);
+  x2 = Math.min(w, x2 + 1 + margen); y2 = Math.min(h, y2 + 1 + margen);
+  return { x: x1 / escala, y: y1 / escala, w: (x2 - x1) / escala, h: (y2 - y1) / escala };
+}
+
 function resizeImage(file, maxW){
   return new Promise((resolve, reject)=>{
     const reader = new FileReader();
     reader.onload = (e)=>{
       const img = new Image();
       img.onload = ()=>{
-        let w = img.width, h = img.height;
+        const r = /png|webp/.test(file.type) ? recorteSinFondo(img) : { x: 0, y: 0, w: img.width, h: img.height };
+        let w = Math.round(r.w), h = Math.round(r.h);
         if(w > maxW){ h = Math.round(h * (maxW / w)); w = maxW; }
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; // el JPG no tiene transparencia: sin esto, una foto sin fondo queda sobre negro
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, w, h);
         resolve(canvas.toDataURL('image/jpeg', 0.72));
       };
       img.onerror = reject;
