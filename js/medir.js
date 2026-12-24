@@ -4,6 +4,7 @@ const ROLES_FOTOS_MEDIR = ['admin', 'encargado']; // el encargado de área solo 
 function puedeMedir(){ return !!session && ROLES_MEDIR.includes(session.role); }
 
 let medirCatalogo = null;   // [{codigo, ref, desc, familia, subfamilia, b11, b3, texto}]
+let medirConStock = false;  // el catálogo de Medidas viene sin stock; bodega y admin necesitan el de Medir
 let medirFechaStock = '';
 let medirCargando = false;
 let medirVersion = 0;        // versión del script publicado; los campos nuevos necesitan la 3
@@ -33,7 +34,7 @@ async function initMedir(){
 
 // Los códigos de la empresa los usan Medir y Medidas. Devuelve true si están listos
 async function cargarCatalogoMedir(msg, reintentar){
-  if(medirCatalogo){ msg.textContent = medirCatalogo.length + ' productos en la planilla de la empresa.'; return true; }
+  if(medirCatalogo && (medirConStock || esSolicitante(session.role))){ msg.textContent = medirCatalogo.length + ' productos en la planilla de la empresa.'; return true; }
   if(medirCargando) return false;
   if(!MEDIDAS_WEBAPP_URL){
     msg.textContent = 'Falta activar esta pestaña: sigue los pasos de apps-script/LEEME-medidas.md.';
@@ -46,6 +47,7 @@ async function cargarCatalogoMedir(msg, reintentar){
     medirFechaStock = r.fechaStock || '';
     medirVersion = r.version || 0;
     medirCatalogo = armarCatalogo(r.productos);
+    medirConStock = true;
     msg.textContent = medirCatalogo.length + ' productos en la planilla de la empresa.';
   }catch(e){
     console.error(e);

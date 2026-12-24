@@ -14,7 +14,7 @@ function startApp(){
   prepararAvisos();
   refreshAll();
   // Los códigos y las medidas se van bajando desde ya, para que Medir y Medidas abran al instante
-  medirCatalogo = null; consultaMedidas = null; consultaFecha = 0;
+  medirCatalogo = null; medirConStock = false; consultaMedidas = null; consultaFecha = 0;
   volverAConsultar(); cerrarFormMedir(); // nada abierto de otra cuenta o perfil
   if(esSolicitante(session.role)) initMedidas(); else initMedir();
 }
@@ -32,13 +32,14 @@ function buildTabs(){
     setTab('new');
     document.getElementById('vendedora').value = session.nombre;
   } else {
-    let html = `<button id="tabBoard" class="active">Tablero <span id="pendCount" class="badge-count" style="display:none">0</span></button><button id="tabMedir">Medir</button><button id="tabGaleria">Galería</button><button id="tabDrive">Fotos Drive</button>`;
+    let html = `<button id="tabBoard" class="active">Tablero <span id="pendCount" class="badge-count" style="display:none">0</span></button><button id="tabMedidas">Medidas</button><button id="tabMedir">Medir</button><button id="tabGaleria">Galería</button><button id="tabDrive">Fotos Drive</button>`;
     if(session.role === 'admin'){
       html += `<button id="tabProd">Productos</button>`;
       html += `<button id="tabUsuarios">Usuarios <span id="pendUsersBadge" class="badge-count" style="display:none">0</span></button>`;
     }
     tabs.innerHTML = html;
     document.getElementById('tabBoard').addEventListener('click', ()=>{ setTab('board'); renderList(); });
+    document.getElementById('tabMedidas').addEventListener('click', ()=>{ setTab('medidas'); initMedidas(); });
     document.getElementById('tabMedir').addEventListener('click', ()=>{ setTab('medir'); initMedir(); });
     document.getElementById('tabGaleria').addEventListener('click', ()=>{ setTab('galeria'); renderGaleria(); });
     document.getElementById('tabDrive').addEventListener('click', ()=>{ setTab('drive'); initDrive(); });

@@ -1,5 +1,5 @@
-/* Pestaña Medidas: quien pide fotos busca un código, ve sus medidas y, si faltan, pide que lo midan.
-   El encargado de área además puede anotarlas él mismo */
+/* Pestaña Medidas: se busca un código, se ven sus medidas y, si faltan, se pide que lo midan.
+   La ven todos los perfiles. El admin no pide; él y los encargados pueden anotarlas ahí mismo */
 let consultaActual = null;    // producto elegido
 let consultaMedidas = null;   // { codigo: [[dato, valor, unidad, orden]] } de todos los productos
 let consultaFecha = 0;        // cuándo se bajaron
@@ -10,7 +10,7 @@ const CONSULTA_VIGENCIA_MS = 5 * 60 * 1000;
 function textoTipo(r){ return r.tipo === 'medida' ? 'Medida' : 'Foto'; }
 
 /* ---------- Tener todas las medidas a mano ---------- */
-function usarConsulta({ version, productos, medidas }){ medirVersion = version || 0; medirCatalogo = armarCatalogo(productos); consultaMedidas = medidas; }
+function usarConsulta({ version, productos, medidas }){ medirVersion = version || 0; if(!medirConStock) medirCatalogo = armarCatalogo(productos); consultaMedidas = medidas; }
 
 // Usa la copia del teléfono si la hay y baja la última en segundo plano
 function prepararConsulta(){
@@ -31,7 +31,7 @@ function prepararConsulta(){
 
 // Al salir de la cuenta no queda nada guardado en el teléfono
 function olvidarMedidas(){
-  medirCatalogo = null; consultaMedidas = null; consultaFecha = 0; consultaActual = null; consultaBajando = null;
+  medirCatalogo = null; medirConStock = false; consultaMedidas = null; consultaFecha = 0; consultaActual = null; consultaBajando = null;
   try{ localStorage.removeItem(CONSULTA_COPIA); }catch(e){}
   document.getElementById('consultaBuscar').value = '';
   document.getElementById('consultaResultados').innerHTML = '';
@@ -120,6 +120,7 @@ function renderPedirMedida(tieneAlgo){
     el.innerHTML = `<div class="hint">Ya hay una solicitud pendiente para medirlo: ${padNum(ya.numero)}, de ${escapeHtml(ya.vendedora || '')}.</div>`;
     return;
   }
+  if(session.role === 'admin'){ el.innerHTML = ''; return; }
   el.innerHTML = `<h3 class="section">${tieneAlgo ? '¿Falta algún dato?' : 'Pedir que lo midan'}</h3>
     <div class="field"><label for="consultaDetalle">Qué medida necesitas (opcional)</label>
       <input type="text" id="consultaDetalle" maxlength="200" placeholder="Ej: medida interna, para una Hilux 2020"></div>
@@ -133,7 +134,7 @@ async function pedirMedida(){
   btn.disabled = true;
   try{
     const numero = await enviarSolicitud({ tipo: 'medida', producto: codigo, detalle: document.getElementById('consultaDetalle').value.trim() });
-    if(numero) document.getElementById('consultaPedir').innerHTML = `<div class="hint">Solicitud ${padNum(numero)} enviada. Cuando esté lista la verás en Mis solicitudes.</div>`;
+    if(numero) document.getElementById('consultaPedir').innerHTML = `<div class="hint">Solicitud ${padNum(numero)} enviada. Cuando esté lista la verás en ${esSolicitante(session.role) ? 'Mis solicitudes' : 'el Tablero'}.</div>`;
   }catch(e){
     console.error(e);
     showToast('No se pudo enviar. Revisa tu conexión e intenta de nuevo.', true);

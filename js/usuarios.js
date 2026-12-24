@@ -24,6 +24,7 @@ function renderUsuarios(){
           <select data-uid="${uid}" class="sel-rol-nuevo">${opcionesRol('vendedora')}</select>
           <button class="btn small btn-aprobar" data-uid="${uid}">Aprobar</button>
           <button class="btn secondary small btn-rechazar" data-uid="${uid}">Rechazar</button>
+          <button class="btn secondary small btn-borrar" data-uid="${uid}">Borrar</button>
         </div>
       </div>`).join('');
     pendEl.querySelectorAll('.btn-aprobar').forEach(b=>{
@@ -57,6 +58,7 @@ function renderUsuarios(){
         <div class="pactions">
           <select data-uid="${uid}" class="sel-rol-cambio">${opcionesRol(u.rol)}</select>
           <button class="btn secondary small btn-revocar" data-uid="${uid}">Revocar acceso</button>
+          ${uid === session.uid ? '' : `<button class="btn secondary small btn-borrar" data-uid="${uid}">Borrar</button>`}
         </div>
       </div>`).join('');
     apEl.querySelectorAll('.sel-rol-cambio').forEach(sel=>{
@@ -87,7 +89,10 @@ function renderUsuarios(){
           <div class="pname">${escapeHtml(u.nombre)}</div>
           <div class="porigen">@${escapeHtml(u.usuario)}</div>
         </div>
-        <button class="btn secondary small btn-reconsiderar" data-uid="${uid}">Reconsiderar</button>
+        <div class="pactions">
+          <button class="btn secondary small btn-reconsiderar" data-uid="${uid}">Reconsiderar</button>
+          <button class="btn secondary small btn-borrar" data-uid="${uid}">Borrar</button>
+        </div>
       </div>`).join('');
     reEl.querySelectorAll('.btn-reconsiderar').forEach(b=>{
       b.addEventListener('click', async ()=>{
@@ -97,4 +102,16 @@ function renderUsuarios(){
       });
     });
   }
+
+  document.querySelectorAll('#viewUsuarios .btn-borrar').forEach(b=> b.addEventListener('click', ()=> borrarUsuario(b.dataset.uid)));
+}
+
+// Borra el perfil: pierde el acceso de inmediato. La cuenta de ingreso la elimina js/auth.js cuando esa persona
+// vuelve a entrar, porque desde la página Firebase solo deja que cada uno borre la suya
+async function borrarUsuario(uid){
+  const u = data.usuarios[uid];
+  if(!u || uid === session.uid) return;
+  if(!confirm(`¿Borrar a ${u.nombre} (@${u.usuario})?\n\nPierde el acceso y desaparece de la lista. No se puede deshacer. Las solicitudes que hizo se conservan.`)) return;
+  try{ await db.collection('usuarios').doc(uid).delete(); showToast('Usuario borrado.'); }
+  catch(e){ console.error(e); showToast('No se pudo borrar.', true); }
 }

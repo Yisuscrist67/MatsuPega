@@ -162,7 +162,12 @@ function iniciarAuth(){
           if (!session) fallaCarga('No hay conexión. Tu sesión sigue guardada: apenas vuelva internet, entras.');
           return;
         }
-        salirConAviso('Usuario no registrado en la base de datos.');
+        // El admin borró a esta persona: se elimina también su cuenta de ingreso y el nombre de usuario queda libre.
+        // Una recién creada no se toca: puede estar registrándose en otra pestaña
+        if (Date.now() - Date.parse(user.metadata.creationTime) > 10 * 60 * 1000) {
+          user.delete().catch(e => console.warn('La cuenta se borrará en el próximo ingreso:', e));
+        }
+        salirConAviso('Esta cuenta ya no existe. Si la necesitas, solicita acceso de nuevo.');
         return;
       }
 
