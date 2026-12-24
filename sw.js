@@ -26,6 +26,7 @@ const SHELL = [
   'js/avisos.js',
   'js/medir-familias.js',
   'js/medir.js',
+  'js/dibujo.js',
   'js/medidas.js',
   'js/menu.js',
   'js/app.js',
