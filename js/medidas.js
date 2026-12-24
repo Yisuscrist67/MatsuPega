@@ -69,6 +69,8 @@ async function verMedidas(codigo){
   const p = (medirCatalogo || []).find(x=>x.codigo === codigo);
   if(!p) return;
   consultaActual = p;
+  consultaPintado = null;
+  renderAvisoFotos();
   document.getElementById('consultaBusqueda').style.display = 'none';
   document.getElementById('consultaFicha').style.display = 'block';
   document.getElementById('consultaProducto').innerHTML = `<div class="producto">${escapeHtml(partesCodigo(p).titulo)}</div>${htmlOem(p)}
@@ -103,10 +105,59 @@ async function verMedidas(codigo){
   }
 }
 
+let consultaPintado = null; // { datos, fotos }: lo que se ve ahora
 function pintarMedidas(datos){
+  consultaPintado = { datos, fotos: fotosDePiso(consultaActual).join() };
+  renderAvisoFotos();
   document.getElementById('consultaDatos').innerHTML = dibujosDe(consultaActual, datos) + (datos.length
     ? `<dl class="consulta-lista">${datos.map(([dato, valor, unidad, orden])=>`<dt>${escapeHtml(dato)}${orden ? `<span>${escapeHtml(orden)}</span>` : ''}</dt><dd>${escapeHtml(textoMedida(valor, unidad))}</dd>`).join('')}</dl>`
     : '<div class="empty">Este producto todavía no tiene medidas.</div>');
+}
+
+// Un piso sin fotos: lo dice y deja pedirlas con un botón
+function renderAvisoFotos(){
+  const el = document.getElementById('consultaFotos'), p = consultaActual;
+  // Mientras no llegue el catálogo todavía no se sabe si hay fotos
+  if(!p || formularioDe(p) !== 'pisos' || !Object.keys(data.productos).length || fotosDePiso(p).length){ el.innerHTML = ''; return; }
+  const ya = data.requests.find(r=> r.tipo !== 'medida' && r.estado === 'pendiente' && normProd(r.producto || '') === normProd(p.codigo));
+  const pide = session.role !== 'admin' && !ya, sube = ROLES_FOTOS_MEDIR.includes(session.role);
+  el.innerHTML = `<div class="sin-fotos"><b>Fotos no encontradas</b>
+    <p>${ya ? `Ya están pedidas: solicitud ${padNum(ya.numero)}, de ${escapeHtml(ya.vendedora || '')}.` : 'Este producto todavía no tiene fotos.'}</p>
+    ${pide || sube ? `<div class="actions-row">${pide ? '<button class="btn" id="btnPedirFotos">Pedir fotos</button>' : ''}${sube ? '<button class="btn secondary" id="btnSubirFotos">Subir fotos</button>' : ''}</div>` : ''}</div>`;
+  document.getElementById('btnPedirFotos')?.addEventListener('click', pedirFotos);
+  document.getElementById('btnSubirFotos')?.addEventListener('click', ()=> irAMedir(p.codigo));
+}
+
+async function pedirFotos(e){
+  const btn = e.currentTarget, codigo = consultaActual.codigo;
+  btn.disabled = true;
+  try{
+    const numero = await enviarSolicitud({ tipo: 'foto', producto: codigo, origen: 'medidas',
+      detalle: 'Pedida desde Medidas: el producto no tiene fotos. Desde arriba, con todas las piezas del set.' });
+    if(numero) showToast(`Solicitud ${padNum(numero)} enviada.`);
+  }catch(err){
+    console.error(err);
+    showToast('No se pudo enviar. Revisa tu conexión e intenta de nuevo.', true);
+  }
+  btn.disabled = false;
+}
+
+// Llegó un cambio de solicitudes o de fotos mientras se mira un producto
+function refrescarConsulta(){
+  if(!consultaActual) return;
+  if(consultaPintado && consultaPintado.fotos !== fotosDePiso(consultaActual).join()) pintarMedidas(consultaPintado.datos);
+  else renderAvisoFotos();
+}
+
+// Solo las que salieron del botón "Pedir fotos": las otras pueden pedir algo puntual y se cierran desde el Tablero
+async function completarPedidosDeFoto(codigo, fotos){
+  const links = fotos.filter(f=>f.estado === 'lista').map(f=>linkFotoDrive(f.id));
+  const pedidos = data.requests.filter(r=> r.origen === 'medidas' && r.tipo === 'foto' && r.estado === 'pendiente' && normProd(r.producto || '') === normProd(codigo));
+  if(!links.length || !pedidos.length) return;
+  try{
+    await Promise.all(pedidos.map(r=> db.collection('requests').doc(r.id).update({ fotos: links, estado: 'completada', fechaCompletada: new Date().toISOString(), atendidoPor: session.nombre })));
+    showToast('Fotos subidas y solicitud lista: ' + codigo);
+  }catch(e){ console.error(e); showToast('Las fotos se subieron, pero la solicitud no se pudo cerrar. Ciérrala desde el Tablero.', true); }
 }
 
 function pedidoPendiente(codigo){
@@ -143,7 +194,7 @@ async function pedirMedida(){
 }
 
 function volverAConsultar(){
-  consultaActual = null;
+  consultaActual = null; consultaPintado = null;
   document.getElementById('consultaFicha').style.display = 'none';
   document.getElementById('consultaBusqueda').style.display = 'block';
 }

@@ -176,7 +176,9 @@ input[type=month]{background:var(--surface);border:1px solid var(--line);color:v
 .dibujos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px;margin:0 0 16px;}
 .dibujos figure{margin:0;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);}
 .dibujos figcaption{font-size:13.5px;color:var(--ink-dim);margin-bottom:6px;}
-.foto-producto{display:block;background:#fff;border-radius:var(--radius);overflow:hidden;}
+.foto-producto{display:block;}
+.sin-fotos{margin-top:14px;padding:14px;background:var(--surface);border:1px dashed var(--gray);border-radius:var(--radius);}
+.sin-fotos p{margin:4px 0 0;font-size:13.5px;color:var(--ink-dim);}
 .foto-producto img{display:block;width:100%;max-height:320px;object-fit:contain;}
 .dibujo{display:block;width:100%;max-width:400px;margin:0 auto;stroke-linejoin:round;}
 .dibujo text{font-family:'IBM Plex Sans',sans-serif;font-size:13px;fill:var(--ink-dim);}

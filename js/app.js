@@ -75,6 +75,7 @@ function refreshAll(){
   if(!session) return;
   refreshVendedoraOptions();
   refreshProductoOptions();
+  refrescarConsulta();
   if(document.getElementById('viewGaleria').style.display !== 'none') renderGaleria();
   if(esSolicitante(session.role)){
     if(document.getElementById('viewMine').style.display !== 'none') renderMine();

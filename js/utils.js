@@ -89,14 +89,18 @@ function recorteSinFondo(img){
     if(px[(y * w + x) * 4 + 3] < 20) continue;
     x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y);
   }
-  if(x2 < 0) return { x: 0, y: 0, w: img.width, h: img.height };
+  let sinFondo = false;
+  for(let i = 3; i < px.length && !sinFondo; i += 4) sinFondo = px[i] < 20;
+  if(x2 < 0 || !sinFondo) return { x: 0, y: 0, w: img.width, h: img.height };
   const margen = Math.round(Math.max(x2 - x1, y2 - y1) * 0.04) + 1;
   x1 = Math.max(0, x1 - margen); y1 = Math.max(0, y1 - margen);
   x2 = Math.min(w, x2 + 1 + margen); y2 = Math.min(h, y2 + 1 + margen);
-  return { x: x1 / escala, y: y1 / escala, w: (x2 - x1) / escala, h: (y2 - y1) / escala };
+  return { x: x1 / escala, y: y1 / escala, w: (x2 - x1) / escala, h: (y2 - y1) / escala, sinFondo };
 }
 
-function resizeImage(file, maxW){
+// Una foto sin fondo se guarda sin fondo, para que se vea el color de la página. A Drive va en PNG; dentro de
+// Firestore (liviana) va en WebP, porque ahí cada solicitud admite 1 MB. Safari no crea WebP: ahí queda sobre blanco
+function resizeImage(file, maxW, liviana){
   return new Promise((resolve, reject)=>{
     const reader = new FileReader();
     reader.onload = (e)=>{
@@ -108,9 +112,14 @@ function resizeImage(file, maxW){
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
         const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#fff'; // el JPG no tiene transparencia: sin esto, una foto sin fondo queda sobre negro
-        ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, w, h);
+        if(r.sinFondo){
+          const url = liviana ? canvas.toDataURL('image/webp', 0.8) : canvas.toDataURL('image/png');
+          if(!liviana || url.startsWith('data:image/webp')){ resolve(url); return; }
+          ctx.globalCompositeOperation = 'destination-over'; // pinta detrás de la foto
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, w, h);
+        }
         resolve(canvas.toDataURL('image/jpeg', 0.72));
       };
       img.onerror = reject;
