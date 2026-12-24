@@ -59,6 +59,13 @@ function dibujarSobreCamioneta(medida, tipo, titulo){
     + rotuloDibujo(xCota + 10, y + h / 2 - 4, 'Largo', medida && largo, 'start'));
 }
 
+// Los pisos tienen formas que una caja no muestra: si hay fotos en la app, van esas
+const MAX_FOTOS_PISO = 4;
+function fotosDePiso(p){
+  if(formularioDe(p) !== 'pisos') return [];
+  return ((data.productos[normProd(p.codigo)] || {}).fotos || []).map(safeImgUrl).filter(Boolean).slice(-MAX_FOTOS_PISO);
+}
+
 // Todos los dibujos de un producto. Lo que no se puede dibujar (un texto, "no") queda solo en la lista
 function dibujosDe(p, datos){
   const tipo = tipoLona(p);
@@ -70,7 +77,11 @@ function dibujosDe(p, datos){
     const medida = numerosMedida(valor, 2);
     if(medida || !valor) agregar(titulo, dibujarSobreCamioneta(medida, tipo, `${titulo}: ${medida ? textoMedida(valor, 'cm') + ', ancho por largo' : 'sin medir'}`));
   }
+  const fotos = fotosDePiso(p);
+  fotos.forEach((url, i)=> agregar(fotos.length > 1 ? `Foto ${i + 1} de ${fotos.length}` : 'Foto',
+    `<a class="foto-producto" href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${escapeHtml(p.desc || p.codigo)}"></a>`));
   for(const nombre of ['Caja', 'Producto', 'Bulto']){
+    if(nombre === 'Producto' && fotos.length) continue; // la foto reemplaza la caja del set; la medida sigue en la lista
     const medida = numerosMedida(valorDe(nombre), 3);
     // En pastillas, "Producto" es la caja del juego; en el resto es el espacio que ocupa la pieza
     const carton = nombre !== 'Producto' || formularioDe(p) === 'pastillas';

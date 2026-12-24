@@ -26,7 +26,7 @@ function checkProductWarning(){
 }
 
 // Crea la solicitud y devuelve su número, o 0 si la persona prefirió no enviarla
-async function enviarSolicitud({ tipo, producto, detalle }){
+async function enviarSolicitud({ tipo, producto, detalle, origen }){
   // Fuera del horario de bodega: avisar que puede tardar y dejar que decida
   if(fueraDeHorario() && !(await confirmarFueraDeHorario())) return 0;
   const numero = await siguienteNumero();
@@ -37,7 +37,8 @@ async function enviarSolicitud({ tipo, producto, detalle }){
     fecha: new Date().toISOString(),
     estado: 'pendiente',
     fotos: [],
-    atendidoPor: null
+    atendidoPor: null,
+    ...(origen ? { origen } : {})
   });
   return numero;
 }
@@ -90,7 +91,7 @@ function renderMine(){
         <span class="status ${done?'done':''}">${done?'Completada':'Pendiente'}</span>
       </div>
       ${done && (r.fotos||[]).length ? `<div class="thumbs">${r.fotos.map(f=>`<a href="${safeImgUrl(f)}" target="_blank" rel="noopener"><img src="${safeImgUrl(f)}" alt="Foto" loading="lazy"></a>`).join('')}</div>` : ''}
-      ${done && r.tipo === 'medida' ? `<div class="actions-row"><button class="btn secondary small btn-ver-medidas" data-codigo="${escapeHtml(r.producto)}">Ver medidas</button></div>` : ''}
+      ${done && (r.tipo === 'medida' || r.origen === 'medidas') ? `<div class="actions-row"><button class="btn secondary small btn-ver-medidas" data-codigo="${escapeHtml(r.producto)}">${r.tipo === 'medida' ? 'Ver medidas' : 'Ver en Medidas'}</button></div>` : ''}
     </div>`;
   }).join('');
   el.querySelectorAll('.btn-ver-medidas').forEach(b=> b.addEventListener('click', ()=> irAMedidas(b.dataset.codigo)));
@@ -189,7 +190,7 @@ async function handleFileUpload(e){
   if(!files.length) return;
   e.target.disabled = true;
   try{
-    const dataUrls = await Promise.all(files.map(f=>resizeImage(f, 1100)));
+    const dataUrls = await Promise.all(files.map(f=>resizeImage(f, 1100, true)));
     const r = data.requests.find(x=>x.id===id);
     if(!r) return;
     const fotosFinal = (r.fotos||[]).concat(dataUrls);

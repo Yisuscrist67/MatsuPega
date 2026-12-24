@@ -187,14 +187,19 @@ async function alElegirFotos(e){
   e.target.value = ''; // permite volver a tomar otra con el mismo botón
   const producto = medirActual;
   if(!files.length || !producto) return;
+  const nuevas = [];
   for(const file of files){
     let foto;
     try{ foto = { dataUrl: await resizeImage(file, 1600), estado:'subiendo', producto }; }
     catch(err){ showToast('Ese archivo no se pudo leer como foto.', true); continue; }
     if(medirActual === producto) medirFotos.push(foto);
+    nuevas.push(foto);
     await subirFotoMedir(foto);
   }
+  completarPedidosDeFoto(producto.codigo, nuevas);
 }
+
+function linkFotoDrive(id){ return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1600'; }
 
 async function subirFotoMedir(foto){
   foto.estado = 'subiendo'; renderMedirFotos();
@@ -208,7 +213,7 @@ async function subirFotoMedir(foto){
       tieneFoto: true,
       fecha: new Date().toISOString(),
       origen: 'medir',
-      fotos: firebase.firestore.FieldValue.arrayUnion('https://drive.google.com/thumbnail?id=' + encodeURIComponent(foto.id) + '&sz=w1600')
+      fotos: firebase.firestore.FieldValue.arrayUnion(linkFotoDrive(foto.id))
     }, { merge: true });
     foto.estado = 'lista';
   }catch(err){
@@ -224,7 +229,11 @@ function renderMedirFotos(){
   const el = medirEl('medirFotos');
   el.innerHTML = medirFotos.map((f,i)=>`<div class="medir-foto ${f.estado}"><img src="${safeImgUrl(f.dataUrl)}" alt="Foto ${i+1}">
     ${f.estado === 'error' ? `<button data-i="${i}">${texto.error}</button>` : `<span>${texto[f.estado]}</span>`}</div>`).join('');
-  el.querySelectorAll('button').forEach(b=> b.addEventListener('click', ()=> subirFotoMedir(medirFotos[+b.dataset.i])));
+  el.querySelectorAll('button').forEach(b=> b.addEventListener('click', async ()=>{
+    const foto = medirFotos[+b.dataset.i];
+    await subirFotoMedir(foto);
+    completarPedidosDeFoto(foto.producto.codigo, [foto]);
+  }));
 }
 
 /* ---------- Medidas ---------- */
