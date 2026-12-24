@@ -71,7 +71,7 @@ async function verMedidas(codigo){
   consultaActual = p;
   document.getElementById('consultaBusqueda').style.display = 'none';
   document.getElementById('consultaFicha').style.display = 'block';
-  document.getElementById('consultaProducto').innerHTML = `<div class="producto">${escapeHtml(p.codigo)}</div>
+  document.getElementById('consultaProducto').innerHTML = `<div class="producto">${escapeHtml(partesCodigo(p).titulo)}</div>${htmlOem(p)}
     <div class="meta">${escapeHtml(p.desc)}</div>
     <div class="meta">${escapeHtml([p.familia, p.subfamilia].filter(v=>v && v !== '-').join(' / '))}</div>`;
   const nota = document.getElementById('consultaNota');
