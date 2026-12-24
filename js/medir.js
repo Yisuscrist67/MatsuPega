@@ -81,10 +81,27 @@ function pintarResultados(el, texto, alElegir){
   const items = buscarEnCatalogo(texto);
   if(!items.length){ el.innerHTML = '<div class="hint" style="margin-top:0;">Ningún producto coincide.</div>'; return; }
   el.innerHTML = items.slice(0, MEDIR_MAX_RESULTADOS).map(p=>`<button class="medir-item" data-codigo="${escapeHtml(p.codigo)}">
-      <b>${escapeHtml(p.codigo)}</b><span>${escapeHtml(p.desc)}</span></button>`).join('')
+      <b>${escapeHtml(partesCodigo(p).titulo)}</b>${htmlOem(p)}<span>${escapeHtml(p.desc)}</span></button>`).join('')
     + (items.length > MEDIR_MAX_RESULTADOS ? `<div class="hint" style="margin:6px 0 0;">Hay ${items.length - MEDIR_MAX_RESULTADOS} más. Escribe algo más para acotar.</div>` : '');
   el.querySelectorAll('.medir-item').forEach(b=> b.addEventListener('click', ()=> alElegir(b.dataset.codigo)));
 }
+
+// Pastillas, discos y tambores se conocen por un código corto (M243, SM340, BK867, D633, T115) que se puede
+// repetir: lo que cambia entre uno y otro es el OEM, que es la "Referencia interna" de Odoo.
+// En la planilla vienen juntos y en cualquier orden: "0024204420 M243" o "M703 GDB1389"
+const FAMILIAS_CON_OEM = ['pastillas', 'disco de freno', 'tambor de freno'];
+function partesCodigo(p){
+  const limpio = s => String(s || '').trim().replace(/\s+/g, ' ');
+  const codigo = limpio(p.codigo), ref = limpio(p.ref), junto = ` ${codigo} `;
+  const i = ref ? junto.indexOf(` ${ref} `) : -1;
+  if(!FAMILIAS_CON_OEM.includes(limpio(p.familia).toLowerCase()) || codigo === ref || i === -1) return { titulo: codigo, oem: '' };
+  const resto = limpio(junto.slice(0, i) + ' ' + junto.slice(i + ref.length + 1)).replace(/[ -]?Pastillas$/i, '');
+  const corto = (resto.match(/^(?:\(?(?:SM|BK|CC|M|D|T)\d+[A-Z]*\)?(?:\/[A-Z]*\d+[A-Z]*)*(?: \/ | |$))+/i) || [''])[0];
+  if(!corto) return { titulo: ref, oem: '' };
+  // Lo que sobra es otro OEM: "CC1091 CCD6027E0B-60 o C-AL3Z-2001-A"
+  return { titulo: corto.trim(), oem: limpio(ref + ' ' + resto.slice(corto.length)) };
+}
+function htmlOem(p){ const { oem } = partesCodigo(p); return oem ? `<div class="oem">OEM ${escapeHtml(oem)}</div>` : ''; }
 
 // Las lonas (SRU) y tapas (HTTC) tienen dos medidas: la caja y el producto extendido.
 // La misma regla está en tipoLona() de apps-script/medidas.gs
@@ -124,7 +141,7 @@ async function elegirProductoMedir(codigo){
   medirEl('medirForm').style.display = 'block';
   const p = medirActual;
   const stock = [p.b11 && !p.b11.startsWith('#') ? 'B11: ' + p.b11 : '', p.b3 && !p.b3.startsWith('#') ? 'B3: ' + p.b3 : ''].filter(Boolean).join(' · ');
-  medirEl('medirFicha').innerHTML = `<div class="producto">${escapeHtml(p.codigo)}</div>
+  medirEl('medirFicha').innerHTML = `<div class="producto">${escapeHtml(partesCodigo(p).titulo)}</div>${htmlOem(p)}
     <div class="meta">${escapeHtml(p.desc)}</div>
     <div class="meta">${escapeHtml([p.familia, p.subfamilia].filter(Boolean).join(' / '))}</div>
     ${stock ? `<div class="meta">Stock ${escapeHtml(stock)}${medirFechaStock ? ' (al ' + escapeHtml(medirFechaStock) + ')' : ''}</div>` : ''}`;

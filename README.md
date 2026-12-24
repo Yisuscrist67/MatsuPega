@@ -61,6 +61,9 @@ El admin y el encargado de bodega buscan un código de la planilla de la empresa
 **MatsuPega - Registro de medidas**. El admin tiene además el botón **Enviar a la planilla de la empresa**, que
 muestra qué va a escribir antes de hacerlo. Hoy ese botón apunta a una **copia de prueba**.
 
+En pastillas, discos y tambores, **Medir** y **Medidas** muestran arriba el código corto (`M243`, `D633`, `T115`) y debajo el
+OEM, que es la «Referencia interna» de Odoo. Los separa `partesCodigo()` en `js/medir.js`; el código guardado no cambia.
+
 Al elegir una lona (`SRU`) o una tapa (`HTTC`) aparece además la **medida interna** (ancho y largo del producto
 extendido), que es opcional. Esa medida, la caja y el peso se guardan también en la planilla **Medidas Lonas,Plegables**.
 Si ahí ya hay otro dato, no se cambia sin que el admin lo confirme.
