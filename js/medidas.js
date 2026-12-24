@@ -104,9 +104,9 @@ async function verMedidas(codigo){
 }
 
 function pintarMedidas(datos){
-  document.getElementById('consultaDatos').innerHTML = datos.length
+  document.getElementById('consultaDatos').innerHTML = dibujosDe(consultaActual, datos) + (datos.length
     ? `<dl class="consulta-lista">${datos.map(([dato, valor, unidad, orden])=>`<dt>${escapeHtml(dato)}${orden ? `<span>${escapeHtml(orden)}</span>` : ''}</dt><dd>${escapeHtml(textoMedida(valor, unidad))}</dd>`).join('')}</dl>`
-    : '<div class="empty">Este producto todavía no tiene medidas.</div>';
+    : '<div class="empty">Este producto todavía no tiene medidas.</div>');
 }
 
 function pedidoPendiente(codigo){

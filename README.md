@@ -19,6 +19,7 @@ js/reporte.js       → reporte mensual (admin y encargado)
 js/avisos.js        → aviso de horario de bodega y notificaciones de solicitudes nuevas
 js/medir-familias.js → qué campos pide Medir según la familia del producto
 js/medir.js         → pestaña Medir: foto a Drive, medidas y envío a la planilla (admin y encargado)
+js/dibujo.js        → dibujos de la pestaña Medidas: caja para los bultos, boceto para lonas y tapas
 js/medidas.js       → pestaña Medidas: ver las medidas de un producto y pedir que lo midan (quienes piden)
 js/menu.js          → menú lateral: fijo en el computador, con botón de tres líneas en el celular
 js/app.js           → arranque de la app (se carga al final) + registro de la PWA
